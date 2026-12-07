@@ -1,15 +1,56 @@
 from __future__ import annotations
 
+import copy
 import math
 import random
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Callable, Sequence
 
-from ..data.models import GameResult, TableRow, Team
+from ..config import Ruleset, get_ruleset
+from ..data.models import GameResult, Player, TableRow, Team
 from ..fixtures import Fixture, generate_fixtures
 from ..ratings.models import GameModel
 from ..utils.rng import make_rng
 from .game import GameSimulator
+from .playbyplay import PlayByPlaySimulator
+
+
+@dataclass
+class PlayerSeasonStats:
+    name: str
+    team: str
+    position: str
+    appearances: int = 0
+    minutes: int = 0
+    points: int = 0
+    rebounds: int = 0
+    assists: int = 0
+    steals: int = 0
+    blocks: int = 0
+    turnovers: int = 0
+    fouls: int = 0
+    games_fouled_out: int = 0
+    form: float = 1.0
+    fitness: float = 1.0
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "name": self.name,
+            "team": self.team,
+            "position": self.position,
+            "appearances": self.appearances,
+            "minutes": self.minutes,
+            "points": self.points,
+            "rebounds": self.rebounds,
+            "assists": self.assists,
+            "steals": self.steals,
+            "blocks": self.blocks,
+            "turnovers": self.turnovers,
+            "fouls": self.fouls,
+            "games_fouled_out": self.games_fouled_out,
+            "form": round(self.form, 3),
+            "fitness": round(self.fitness, 3),
+        }
 
 
 @dataclass
@@ -17,6 +58,8 @@ class SeasonResult:
     table: list[TableRow]
     results: list[GameResult]
     fixtures: list[Fixture]
+    player_stats: list[PlayerSeasonStats] = field(default_factory=list)
+    teams: list[Team] = field(default_factory=list)
 
     @property
     def champion(self) -> str:
@@ -36,6 +79,7 @@ class SeasonResult:
                 }
                 for r in self.results
             ],
+            "player_stats": [p.as_dict() for p in self.player_stats],
         }
 
 
@@ -86,29 +130,95 @@ class SeasonSimulator:
         fixtures: Sequence[Fixture] | None = None,
         rng: random.Random | None = None,
         double: bool = True,
+        ruleset: Ruleset | str | None = None,
     ) -> None:
         if len(teams) < 2:
             raise ValueError("at least two teams are needed")
         self.model = model
         self.rng = rng or make_rng()
+        self.ruleset = ruleset if isinstance(ruleset, Ruleset) else get_ruleset(ruleset or model.ruleset_name)
         if teams and isinstance(teams[0], Team):
-            self.team_objects = list(teams)  # type: ignore[arg-type]
+            self.team_objects = [copy.deepcopy(t) for t in teams]  # type: ignore[arg-type]
             self.teams = [t.name for t in self.team_objects]
         else:
             self.teams = list(teams)  # type: ignore[arg-type]
             self.team_objects = [Team(name=n) for n in self.teams]
         self.fixtures = list(fixtures) if fixtures is not None else generate_fixtures(self.teams, double=double)
-        self.game_sim = GameSimulator(model, rng=self.rng)
+        self.game_sim = GameSimulator(model, rng=self.rng, ruleset=self.ruleset)
 
-    def simulate(self, include_results: bool = True) -> SeasonResult:
+    def simulate(self, include_results: bool = True, use_playbyplay: bool = True) -> SeasonResult:
         table = LeagueTable(self.teams)
         results: list[GameResult] = []
+        stats_map: dict[tuple[str, str], PlayerSeasonStats] = {}
+        team_map = {t.name: t for t in self.team_objects}
+
         for fixture in self.fixtures:
-            result = self.game_sim.simulate(fixture.home, fixture.away)
+            if use_playbyplay:
+                result = PlayByPlaySimulator(self.model, team_map, rng=self.rng, ruleset=self.ruleset).simulate(fixture.home, fixture.away)
+                self._accumulate_player_stats(result, team_map, stats_map)
+            else:
+                result = self.game_sim.simulate(fixture.home, fixture.away)
             table.record(result)
             if include_results:
                 results.append(result)
-        return SeasonResult(table=table.sorted_rows(), results=results, fixtures=self.fixtures)
+
+        player_stats = sorted(stats_map.values(), key=lambda p: (-p.points, -p.assists, -p.rebounds, p.minutes))
+        return SeasonResult(table=table.sorted_rows(), results=results, fixtures=self.fixtures, player_stats=player_stats, teams=self.team_objects)
+
+    def _accumulate_player_stats(self, result: GameResult, team_map: dict[str, Team], stats_map: dict[tuple[str, str], PlayerSeasonStats]) -> None:
+        for side in ("home", "away"):
+            team_name = result.home if side == "home" else result.away
+            team = team_map.get(team_name)
+            team_stats = result.stats.get(side, {})
+            for row in team_stats.get("players", []):
+                key = (team_name, row["name"])
+                ps = stats_map.get(key)
+                if ps is None:
+                    ps = PlayerSeasonStats(name=row["name"], team=team_name, position=row.get("position", "SF"))
+                    stats_map[key] = ps
+                minutes = int(row.get("minutes", 0) or 0)
+                points = int(row.get("points", 0) or 0)
+                rebounds = int(row.get("rebounds", 0) or 0)
+                assists = int(row.get("assists", 0) or 0)
+                steals = int(row.get("steals", 0) or 0)
+                blocks = int(row.get("blocks", 0) or 0)
+                turnovers = int(row.get("turnovers", 0) or 0)
+                fouls = int(row.get("fouls", 0) or 0)
+                ps.appearances += 1 if minutes > 0 or points + rebounds + assists > 0 else 0
+                ps.minutes += minutes
+                ps.points += points
+                ps.rebounds += rebounds
+                ps.assists += assists
+                ps.steals += steals
+                ps.blocks += blocks
+                ps.turnovers += turnovers
+                ps.fouls += fouls
+                if fouls >= self.ruleset.foul_limit:
+                    ps.games_fouled_out += 1
+
+                # Progression: small form/fitness updates after each game.
+                if team:
+                    player = self._find_player(team, row["name"])
+                    if player:
+                        game_score = points + 0.7 * assists + 0.6 * rebounds + 0.8 * steals + 0.8 * blocks - 0.7 * turnovers
+                        # Normalize around ~15 impact.
+                        delta = max(-0.08, min(0.08, (game_score - 15.0) / 300.0))
+                        player.form = max(0.7, min(1.3, player.form + delta))
+                        fatigue_hit = 0.01 + max(0.0, minutes - 28) * 0.0015
+                        player.fitness = max(0.75, min(1.1, player.fitness - fatigue_hit + 0.015))
+                        if player.fitness < 0.82 and self.rng.random() < 0.03:
+                            player.injured = True
+                        elif player.injured and self.rng.random() < 0.35:
+                            player.injured = False
+                        player.minutes += minutes
+                        ps.form = player.form
+                        ps.fitness = player.fitness
+
+    def _find_player(self, team: Team, name: str) -> Player | None:
+        for p in team.players:
+            if p.name == name:
+                return p
+        return None
 
     def monte_carlo(
         self,
@@ -129,6 +239,11 @@ class SeasonSimulator:
         rank_sum = {t: 0 for t in self.teams}
 
         for i in range(simulations):
+            # Fast projection path (no player progression mutation).
+            sim = SeasonSimulator(self.model, self.team_objects, fixtures=self.fixtures, rng=self.rng, double=False, ruleset=self.ruleset)
+            # but fixtures already contain double config; avoid regenerating incorrectly
+            sim.fixtures = list(self.fixtures)
+            sim.teams = list(self.teams)
             table = LeagueTable(self.teams)
             for fixture in self.fixtures:
                 table.record(self.game_sim.simulate(fixture.home, fixture.away))

@@ -4,6 +4,7 @@ import random
 from dataclasses import dataclass, field
 from typing import Any, Sequence
 
+from ..config import Ruleset, get_ruleset
 from ..ratings.models import GameModel
 from ..utils.rng import make_rng
 from .game import GameSimulator
@@ -30,10 +31,11 @@ class SeriesResult:
 
 
 class PlayoffSimulator:
-    def __init__(self, model: GameModel, rng: random.Random | None = None) -> None:
+    def __init__(self, model: GameModel, rng: random.Random | None = None, ruleset: Ruleset | str | None = None) -> None:
         self.model = model
         self.rng = rng or make_rng()
-        self.game_sim = GameSimulator(model, rng=self.rng)
+        self.ruleset = ruleset if isinstance(ruleset, Ruleset) else get_ruleset(ruleset or model.ruleset_name)
+        self.game_sim = GameSimulator(model, rng=self.rng, ruleset=self.ruleset)
 
     def simulate_series(self, higher_seed: str, lower_seed: str, best_of: int = 7) -> SeriesResult:
         if best_of < 1 or best_of % 2 == 0:
@@ -41,7 +43,6 @@ class PlayoffSimulator:
         needed = best_of // 2 + 1
         wins_h = wins_l = 0
         games = []
-        # Simple 2-2-1-1-1 style home pattern by index.
         home_pattern = [higher_seed, higher_seed, lower_seed, lower_seed, higher_seed, lower_seed, higher_seed]
         for i in range(best_of):
             home = home_pattern[i]
@@ -74,7 +75,6 @@ class PlayoffSimulator:
         teams = list(seeds)
         counts = {t: 0 for t in teams}
         for _ in range(simulations):
-            # simple bracket in seed order: (1v8,4v5,2v7,3v6) generalized by adjacent pairing
             remaining = list(teams)
             while len(remaining) > 1:
                 nxt = []
@@ -82,7 +82,7 @@ class PlayoffSimulator:
                     if i + 1 >= len(remaining):
                         nxt.append(remaining[i])
                         continue
-                    a, b = remaining[i], remaining[i+1]
+                    a, b = remaining[i], remaining[i + 1]
                     series = self.simulate_series(a, b, best_of=best_of)
                     nxt.append(series.winner)
                 remaining = nxt

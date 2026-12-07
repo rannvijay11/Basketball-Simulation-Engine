@@ -5,7 +5,7 @@ from collections import Counter
 from dataclasses import dataclass, field
 from typing import Any
 
-from ..config import MAX_POINTS, MIN_POINTS, OVERTIME_MINUTES, REGULATION_MINUTES, SCORE_STD_DEV
+from ..config import Ruleset, get_ruleset
 from ..data.models import GameResult
 from ..ratings.models import GameModel
 from ..utils.rng import make_rng
@@ -74,32 +74,33 @@ class SimulationSummary:
 
 
 class GameSimulator:
-    def __init__(self, model: GameModel, rng: random.Random | None = None) -> None:
+    def __init__(self, model: GameModel, rng: random.Random | None = None, ruleset: Ruleset | str | None = None) -> None:
         self.model = model
         self.rng = rng or make_rng()
+        self.ruleset = ruleset if isinstance(ruleset, Ruleset) else get_ruleset(ruleset or model.ruleset_name)
 
     def expected_points(self, home: str, away: str, neutral: bool = False) -> tuple[float, float]:
-        return self.model.expected_points(home, away, neutral=neutral)
+        home_exp, away_exp = self.model.expected_points(home, away, neutral=neutral)
+        # Apply ruleset scoring environment.
+        return home_exp * self.ruleset.scoring_scale, away_exp * self.ruleset.scoring_scale
 
     def sample_score(self, home: str, away: str, neutral: bool = False) -> tuple[int, int, int]:
         exp_home, exp_away = self.expected_points(home, away, neutral=neutral)
         home_points = self._sample_points(exp_home)
         away_points = self._sample_points(exp_away)
         overtime = 0
-        # Resolve ties with OT periods.
         while home_points == away_points:
             overtime += 1
-            # ~5 minutes of extra scoring proportionally
-            ot_scale = OVERTIME_MINUTES / REGULATION_MINUTES
-            home_points += max(0, int(round(self.rng.gauss(exp_home * ot_scale, SCORE_STD_DEV * 0.35))))
-            away_points += max(0, int(round(self.rng.gauss(exp_away * ot_scale, SCORE_STD_DEV * 0.35))))
-            if overtime > 10:  # absurdly rare fallback
+            ot_scale = self.ruleset.overtime_minutes / max(1, self.ruleset.regulation_minutes)
+            home_points += max(0, int(round(self.rng.gauss(exp_home * ot_scale, self.ruleset.score_std_dev * 0.35))))
+            away_points += max(0, int(round(self.rng.gauss(exp_away * ot_scale, self.ruleset.score_std_dev * 0.35))))
+            if overtime > 10:
                 home_points += 1
         return home_points, away_points, overtime
 
     def _sample_points(self, expected: float) -> int:
-        value = int(round(self.rng.gauss(expected, SCORE_STD_DEV)))
-        return max(MIN_POINTS, min(MAX_POINTS, value))
+        value = int(round(self.rng.gauss(expected, self.ruleset.score_std_dev)))
+        return max(self.ruleset.min_points, min(self.ruleset.max_points, value))
 
     def simulate(self, home: str, away: str, neutral: bool = False) -> GameResult:
         home_points, away_points, overtime = self.sample_score(home, away, neutral=neutral)
@@ -122,7 +123,6 @@ class GameSimulator:
         return SimulationSummary(n=n, home_wins=home_wins, away_wins=away_wins, home_points=home_points, away_points=away_points, scorelines=scorelines)
 
     def forecast(self, home: str, away: str, neutral: bool = False, samples: int = 5000) -> GameForecast:
-        # Use Monte Carlo for forecast (fast enough, dependency-free).
         summary = self.simulate_many(home, away, samples, neutral=neutral)
         exp_home, exp_away = self.expected_points(home, away, neutral=neutral)
         top = [(s, c / summary.n) for s, c in summary.scorelines.most_common(8)]

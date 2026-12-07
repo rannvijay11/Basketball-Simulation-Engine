@@ -22,6 +22,7 @@ class Player:
     minutes: int = 0
 
     def __post_init__(self) -> None:
+        self.position = self.position.upper().strip()
         if self.position not in POSITIONS:
             raise ValueError(f"position must be one of {POSITIONS}, got {self.position!r}")
         for label, value in {
@@ -58,6 +59,39 @@ class Player:
         )
         return base * (0.75 + 0.25 * self.form) * (0.75 + 0.25 * min(self.fitness, 1.0))
 
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "name": self.name,
+            "position": self.position,
+            "offense": self.offense,
+            "defense": self.defense,
+            "shooting": self.shooting,
+            "rebounding": self.rebounding,
+            "playmaking": self.playmaking,
+            "stamina": self.stamina,
+            "form": self.form,
+            "fitness": self.fitness,
+            "injured": self.injured,
+            "minutes": self.minutes,
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> "Player":
+        return cls(
+            name=str(data["name"]),
+            position=str(data.get("position", "SF")),
+            offense=float(data.get("offense", 1.0)),
+            defense=float(data.get("defense", 1.0)),
+            shooting=float(data.get("shooting", 1.0)),
+            rebounding=float(data.get("rebounding", 1.0)),
+            playmaking=float(data.get("playmaking", 1.0)),
+            stamina=float(data.get("stamina", 1.0)),
+            form=float(data.get("form", 1.0)),
+            fitness=float(data.get("fitness", 1.0)),
+            injured=bool(data.get("injured", False)),
+            minutes=int(data.get("minutes", 0)),
+        )
+
 
 @dataclass
 class Team:
@@ -78,6 +112,25 @@ class Team:
             raise ValueError("team name cannot be empty")
         if self.offense <= 0 or self.defense <= 0 or self.pace <= 0:
             raise ValueError("offense, defense and pace must be positive")
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "name": self.name,
+            "offense": self.offense,
+            "defense": self.defense,
+            "pace": self.pace,
+            "players": [p.as_dict() for p in self.players],
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> "Team":
+        return cls(
+            name=str(data["name"]),
+            offense=float(data.get("offense", 114.5)),
+            defense=float(data.get("defense", 114.5)),
+            pace=float(data.get("pace", 99.5)),
+            players=[Player.from_dict(p) for p in data.get("players", [])],
+        )
 
 
 @dataclass(frozen=True)
