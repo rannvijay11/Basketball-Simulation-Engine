@@ -1,0 +1,176 @@
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Any
+
+POSITIONS = ("PG", "SG", "SF", "PF", "C")
+
+
+@dataclass
+class Player:
+    name: str
+    position: str = "SF"
+    offense: float = 1.0
+    defense: float = 1.0
+    shooting: float = 1.0
+    rebounding: float = 1.0
+    playmaking: float = 1.0
+    stamina: float = 1.0
+    form: float = 1.0
+    fitness: float = 1.0
+    injured: bool = False
+    minutes: int = 0
+
+    def __post_init__(self) -> None:
+        if self.position not in POSITIONS:
+            raise ValueError(f"position must be one of {POSITIONS}, got {self.position!r}")
+        for label, value in {
+            "offense": self.offense,
+            "defense": self.defense,
+            "shooting": self.shooting,
+            "rebounding": self.rebounding,
+            "playmaking": self.playmaking,
+            "stamina": self.stamina,
+            "form": self.form,
+            "fitness": self.fitness,
+        }.items():
+            if value <= 0:
+                raise ValueError(f"{label} must be positive")
+        if not 0.5 <= self.form <= 1.5:
+            raise ValueError("form must be between 0.5 and 1.5")
+        if not 0.5 <= self.fitness <= 1.2:
+            raise ValueError("fitness must be between 0.5 and 1.2")
+        if self.minutes < 0:
+            raise ValueError("minutes cannot be negative")
+
+    @property
+    def available(self) -> bool:
+        return not self.injured and self.fitness >= 0.6
+
+    @property
+    def overall(self) -> float:
+        base = (
+            0.30 * self.offense
+            + 0.20 * self.defense
+            + 0.20 * self.shooting
+            + 0.15 * self.playmaking
+            + 0.15 * self.rebounding
+        )
+        return base * (0.75 + 0.25 * self.form) * (0.75 + 0.25 * min(self.fitness, 1.0))
+
+
+@dataclass
+class Team:
+    """Team strength profile.
+
+    offense/defense are points-per-100-possessions style ratings.
+    pace is possessions per game.
+    """
+
+    name: str
+    offense: float = 114.5
+    defense: float = 114.5
+    pace: float = 99.5
+    players: list[Player] = field(default_factory=list)
+
+    def __post_init__(self) -> None:
+        if not self.name.strip():
+            raise ValueError("team name cannot be empty")
+        if self.offense <= 0 or self.defense <= 0 or self.pace <= 0:
+            raise ValueError("offense, defense and pace must be positive")
+
+
+@dataclass(frozen=True)
+class Match:
+    home: str
+    away: str
+    home_points: int
+    away_points: int
+    date: str | None = None
+    neutral: bool = False
+
+    def __post_init__(self) -> None:
+        if self.home_points < 0 or self.away_points < 0:
+            raise ValueError("points cannot be negative")
+
+
+@dataclass(frozen=True)
+class Event:
+    minute: int
+    team: str
+    kind: str
+    player: str | None = None
+    points: int = 0
+    detail: str | None = None
+
+
+@dataclass
+class GameResult:
+    home: str
+    away: str
+    home_points: int
+    away_points: int
+    overtime_periods: int = 0
+    events: list[Event] = field(default_factory=list)
+    stats: dict[str, Any] = field(default_factory=dict)
+
+    @property
+    def total_points(self) -> int:
+        return self.home_points + self.away_points
+
+    @property
+    def winner(self) -> str:
+        return self.home if self.home_points > self.away_points else self.away
+
+    @property
+    def scoreline(self) -> str:
+        suffix = f" (OT{overtime_periods_suffix(self.overtime_periods)})" if self.overtime_periods else ""
+        return f"{self.home_points}-{self.away_points}{suffix}"
+
+
+def overtime_periods_suffix(periods: int) -> str:
+    return "" if periods == 1 else str(periods)
+
+
+@dataclass
+class TableRow:
+    team: str
+    played: int = 0
+    won: int = 0
+    lost: int = 0
+    points_for: int = 0
+    points_against: int = 0
+    streak: list[str] = field(default_factory=list)
+
+    @property
+    def point_diff(self) -> int:
+        return self.points_for - self.points_against
+
+    @property
+    def win_pct(self) -> float:
+        return self.won / self.played if self.played else 0.0
+
+    def record(self, points_for: int, points_against: int) -> None:
+        self.played += 1
+        self.points_for += points_for
+        self.points_against += points_against
+        if points_for > points_against:
+            self.won += 1
+            self.streak.append("W")
+        else:
+            self.lost += 1
+            self.streak.append("L")
+        self.streak = self.streak[-5:]
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "team": self.team,
+            "played": self.played,
+            "won": self.won,
+            "lost": self.lost,
+            "win_pct": round(self.win_pct, 3),
+            "points_for": self.points_for,
+            "points_against": self.points_against,
+            "point_diff": self.point_diff,
+            "streak": "".join(self.streak),
+        }
