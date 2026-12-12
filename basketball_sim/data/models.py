@@ -20,6 +20,29 @@ class Player:
     fitness: float = 1.0
     injured: bool = False
     minutes: int = 0
+    # Optional real-player metadata used by data packs and career mode.
+    player_id: str = ""
+    age: int = 0
+    jersey: str = ""
+    college: str = ""
+    country: str = ""
+    games_played: int = 0
+    minutes_per_game: float = 0.0
+    points_per_game: float = 0.0
+    rebounds_per_game: float = 0.0
+    assists_per_game: float = 0.0
+    steals_per_game: float = 0.0
+    blocks_per_game: float = 0.0
+    turnovers_per_game: float = 0.0
+    fg_pct: float = 0.0
+    tp_pct: float = 0.0
+    ft_pct: float = 0.0
+    salary: int = 0
+    contract_years: int = 1
+    potential: float = 1.0
+    peak_age: int = 27
+    injury_games: int = 0
+    draft_year: int = 0
 
     def __post_init__(self) -> None:
         self.position = self.position.upper().strip()
@@ -51,11 +74,11 @@ class Player:
     @property
     def overall(self) -> float:
         base = (
-            0.30 * self.offense
-            + 0.20 * self.defense
-            + 0.20 * self.shooting
-            + 0.15 * self.playmaking
-            + 0.15 * self.rebounding
+            0.38 * self.offense
+            + 0.22 * self.shooting
+            + 0.18 * self.playmaking
+            + 0.12 * self.defense
+            + 0.10 * self.rebounding
         )
         return base * (0.75 + 0.25 * self.form) * (0.75 + 0.25 * min(self.fitness, 1.0))
 
@@ -73,6 +96,28 @@ class Player:
             "fitness": self.fitness,
             "injured": self.injured,
             "minutes": self.minutes,
+            "player_id": self.player_id,
+            "age": self.age,
+            "jersey": self.jersey,
+            "college": self.college,
+            "country": self.country,
+            "games_played": self.games_played,
+            "minutes_per_game": self.minutes_per_game,
+            "points_per_game": self.points_per_game,
+            "rebounds_per_game": self.rebounds_per_game,
+            "assists_per_game": self.assists_per_game,
+            "steals_per_game": self.steals_per_game,
+            "blocks_per_game": self.blocks_per_game,
+            "turnovers_per_game": self.turnovers_per_game,
+            "fg_pct": self.fg_pct,
+            "tp_pct": self.tp_pct,
+            "ft_pct": self.ft_pct,
+            "salary": self.salary,
+            "contract_years": self.contract_years,
+            "potential": self.potential,
+            "peak_age": self.peak_age,
+            "injury_games": self.injury_games,
+            "draft_year": self.draft_year,
         }
 
     @classmethod
@@ -90,6 +135,28 @@ class Player:
             fitness=float(data.get("fitness", 1.0)),
             injured=bool(data.get("injured", False)),
             minutes=int(data.get("minutes", 0)),
+            player_id=str(data.get("player_id", "")),
+            age=int(data.get("age", 0) or 0),
+            jersey=str(data.get("jersey", "")),
+            college=str(data.get("college", "")),
+            country=str(data.get("country", "")),
+            games_played=int(data.get("games_played", 0) or 0),
+            minutes_per_game=float(data.get("minutes_per_game", 0.0) or 0.0),
+            points_per_game=float(data.get("points_per_game", 0.0) or 0.0),
+            rebounds_per_game=float(data.get("rebounds_per_game", 0.0) or 0.0),
+            assists_per_game=float(data.get("assists_per_game", 0.0) or 0.0),
+            steals_per_game=float(data.get("steals_per_game", 0.0) or 0.0),
+            blocks_per_game=float(data.get("blocks_per_game", 0.0) or 0.0),
+            turnovers_per_game=float(data.get("turnovers_per_game", 0.0) or 0.0),
+            fg_pct=float(data.get("fg_pct", 0.0) or 0.0),
+            tp_pct=float(data.get("tp_pct", 0.0) or 0.0),
+            ft_pct=float(data.get("ft_pct", 0.0) or 0.0),
+            salary=int(data.get("salary", 0) or 0),
+            contract_years=int(data.get("contract_years", 1) or 1),
+            potential=float(data.get("potential", 1.0) or 1.0),
+            peak_age=int(data.get("peak_age", 27) or 27),
+            injury_games=int(data.get("injury_games", 0) or 0),
+            draft_year=int(data.get("draft_year", 0) or 0),
         )
 
 
@@ -106,6 +173,15 @@ class Team:
     defense: float = 114.5
     pace: float = 99.5
     players: list[Player] = field(default_factory=list)
+    team_id: str = ""
+    abbreviation: str = ""
+    city: str = ""
+    conference: str = ""
+    division: str = ""
+    color: str = ""
+    logo: str = ""
+    wins: int = 0
+    losses: int = 0
 
     def __post_init__(self) -> None:
         if not self.name.strip():
@@ -120,6 +196,15 @@ class Team:
             "defense": self.defense,
             "pace": self.pace,
             "players": [p.as_dict() for p in self.players],
+            "team_id": self.team_id,
+            "abbreviation": self.abbreviation,
+            "city": self.city,
+            "conference": self.conference,
+            "division": self.division,
+            "color": self.color,
+            "logo": self.logo,
+            "wins": self.wins,
+            "losses": self.losses,
         }
 
     @classmethod
@@ -130,6 +215,15 @@ class Team:
             defense=float(data.get("defense", 114.5)),
             pace=float(data.get("pace", 99.5)),
             players=[Player.from_dict(p) for p in data.get("players", [])],
+            team_id=str(data.get("team_id", "")),
+            abbreviation=str(data.get("abbreviation", "")),
+            city=str(data.get("city", "")),
+            conference=str(data.get("conference", "")),
+            division=str(data.get("division", "")),
+            color=str(data.get("color", "")),
+            logo=str(data.get("logo", "")),
+            wins=int(data.get("wins", 0) or 0),
+            losses=int(data.get("losses", 0) or 0),
         )
 
 

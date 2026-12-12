@@ -39,6 +39,20 @@ def _build_parser() -> argparse.ArgumentParser:
 
     sub = parser.add_subparsers(dest="command", required=True)
 
+    p = sub.add_parser("packs", help="list bundled league data packs")
+    p.add_argument("--data-dir", help="Base directory containing league data packs")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_packs)
+
+    p = sub.add_parser("career", help="simulate multi-season NBA careers")
+    p.add_argument("--pack", help="Data pack id (defaults to the latest bundled pack)")
+    p.add_argument("--data-dir", help="Base directory containing league data packs")
+    p.add_argument("--seasons", type=int, default=1, help="Seasons to play")
+    p.add_argument("--seed", type=int, default=2027)
+    p.add_argument("--state", help="Career JSON to load and save")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_career)
+
     p = sub.add_parser("teams", parents=[common], help="list teams")
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=cmd_teams)
@@ -292,6 +306,96 @@ def cmd_playoffs(args: argparse.Namespace) -> int:
     print()
     for row in probs:
         print(f"{row['team']:<24} title {_pct(row['champion_probability'])}  wins {row['wins']}")
+    return 0
+
+
+def cmd_career(args: argparse.Namespace) -> int:
+    from .sim.career import Career
+
+    if args.state and Path(args.state).exists():
+        career = Career.load(args.state, rng=make_rng(args.seed))
+    else:
+        career = Career.from_packs(
+            pack=args.pack,
+            data_dir=getattr(args, "data_dir", None),
+            rng=make_rng(args.seed),
+        )
+    reports: list[dict[str, Any]] = []
+    for _ in range(max(1, int(args.seasons))):
+        label = career.season_label
+        if career.phase == "regular":
+            career.play_regular_season()
+        leader = career.standings()[0]
+        if career.phase == "playoffs":
+            playoffs = career.run_playoffs()
+        else:
+            playoffs = career.playoffs or {}
+        report = {
+            "season": label,
+            "best_record": leader["team"],
+            "best_wins": leader["wins"],
+            "best_losses": leader["losses"],
+            "champion": playoffs.get("champion"),
+            "runner_up": playoffs.get("runner_up"),
+            "finals_mvp": playoffs.get("finals_mvp"),
+        }
+        if career.phase == "offseason":
+            career.run_offseason()
+        reports.append(report)
+    if args.state:
+        career.save(args.state)
+    if args.json:
+        print(json.dumps({"seasons": reports, "summary": career.summary()}, indent=2))
+        return 0
+    if reports:
+        rows = [
+            [
+                row["season"],
+                row["champion"] or "",
+                row["runner_up"] or "",
+                row["finals_mvp"] or "",
+                f"{row['best_record']} {row['best_wins']}-{row['best_losses']}",
+            ]
+            for row in reports
+        ]
+        print(_table(["Season", "Champion", "Runner-up", "Finals MVP", "Best record"], rows))
+    if args.state:
+        print()
+        print(f"Saved career to {args.state}")
+    return 0
+
+
+def cmd_packs(args: argparse.Namespace) -> int:
+    from .data.packs import load_index
+
+    index = load_index(getattr(args, "data_dir", None))
+    if args.json:
+        print(json.dumps(index, indent=2))
+        return 0
+    leagues = index.get("leagues", [])
+    if not leagues:
+        print("No bundled packs found.")
+        return 0
+    print("Leagues")
+    rows = [
+        [
+            row.get("id", ""),
+            row.get("name", ""),
+            row.get("country", "") or "",
+            row.get("level", "") or "",
+            row.get("season", "") or "",
+            row.get("teams", "") or "",
+            row.get("players", "") or "",
+        ]
+        for row in leagues
+    ]
+    print(
+        _table(
+            ["ID", "Name", "Country", "Level", "Season", "Teams", "Players"],
+            rows,
+            right={3, 5, 6},
+        )
+    )
     return 0
 
 

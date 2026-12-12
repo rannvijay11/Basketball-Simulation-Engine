@@ -1,0 +1,16 @@
+{
+  "id": "nba_2026_27",
+  "name": "NBA (2026-27)",
+  "country": "USA",
+  "level": 1,
+  "kind": "league",
+  "season": "2026-27",
+  "season_year": 2027,
+  "teams": 30,
+  "players": 529,
+  "source": "ESPN public JSON (teams, standings, rosters, player season averages)",
+  "source_url": "https://www.espn.com/nba/",
+  "generated_at": "2026-12-11T17:27:34Z",
+  "notes": "Ratings and salaries are derived deterministically from current-season averages; they are simulation inputs, not official figures.",
+  "league_logo": "https://a.espncdn.com/i/teamlogos/leagues/500/nba.png"
+}

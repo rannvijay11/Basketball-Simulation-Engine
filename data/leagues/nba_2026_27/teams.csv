@@ -1,0 +1,31 @@
+team_id,name,abbreviation,city,conference,division,offense,defense,pace,color,logo,wins,losses
+1,Atlanta Hawks,ATL,Atlanta,East,Southeast,114.17,111.57,103.91,#c8102e,https://a.espncdn.com/i/teamlogos/nba/500/atl.png,14,9
+2,Boston Celtics,BOS,Boston,East,Atlantic,111.29,102.71,98.7,#008348,https://a.espncdn.com/i/teamlogos/nba/500/bos.png,16,8
+17,Brooklyn Nets,BKN,Brooklyn,East,Atlantic,111.3,116.87,100.51,#000000,https://a.espncdn.com/i/teamlogos/nba/500/bkn.png,8,15
+30,Charlotte Hornets,CHA,Charlotte,East,Southeast,102.68,110.82,97.25,#008ca8,https://a.espncdn.com/i/teamlogos/nba/500/cha.png,5,17
+4,Chicago Bulls,CHI,Chicago,East,Central,114.22,120.22,103.41,#ce1141,https://a.espncdn.com/i/teamlogos/nba/500/chi.png,9,14
+5,Cleveland Cavaliers,CLE,Cleveland,East,Central,115.25,118.0,101.96,#860038,https://a.espncdn.com/i/teamlogos/nba/500/cle.png,10,14
+6,Dallas Mavericks,DAL,Dallas,West,Southwest,112.7,111.96,100.67,#0064b1,https://a.espncdn.com/i/teamlogos/nba/500/dal.png,13,10
+7,Denver Nuggets,DEN,Denver,West,Northwest,114.32,115.82,100.37,#0e2240,https://a.espncdn.com/i/teamlogos/nba/500/den.png,12,10
+8,Detroit Pistons,DET,Detroit,East,Central,111.04,105.52,98.57,#1d428a,https://a.espncdn.com/i/teamlogos/nba/500/det.png,15,8
+9,Golden State Warriors,GS,Golden State,West,Pacific,112.65,112.35,100.62,#fdb927,https://a.espncdn.com/i/teamlogos/nba/500/gs.png,13,10
+10,Houston Rockets,HOU,Houston,West,Southwest,118.75,109.29,98.35,#ce0e2d,https://a.espncdn.com/i/teamlogos/nba/500/hou.png,19,5
+11,Indiana Pacers,IND,Indiana,East,Central,112.96,114.33,101.22,#0c2340,https://a.espncdn.com/i/teamlogos/nba/500/ind.png,9,15
+12,LA Clippers,LAC,LA,West,Pacific,109.48,115.43,100.43,#12173f,https://a.espncdn.com/i/teamlogos/nba/500/lac.png,5,18
+13,Los Angeles Lakers,LAL,Los Angeles,West,Pacific,117.42,112.04,100.84,#552583,https://a.espncdn.com/i/teamlogos/nba/500/lal.png,18,6
+29,Memphis Grizzlies,MEM,Memphis,West,Southwest,114.76,108.48,100.16,#5d76a9,https://a.espncdn.com/i/teamlogos/nba/500/mem.png,16,9
+14,Miami Heat,MIA,Miami,East,Southeast,119.39,117.13,103.84,#98002e,https://a.espncdn.com/i/teamlogos/nba/500/mia.png,15,8
+15,Milwaukee Bucks,MIL,Milwaukee,East,Central,110.52,120.08,100.9,#00471b,https://a.espncdn.com/i/teamlogos/nba/500/mil.png,5,20
+16,Minnesota Timberwolves,MIN,Minnesota,West,Northwest,115.24,106.44,101.88,#266092,https://a.espncdn.com/i/teamlogos/nba/500/min.png,18,7
+3,New Orleans Pelicans,NO,New Orleans,West,Southwest,114.44,120.76,104.2,#0a2240,https://a.espncdn.com/i/teamlogos/nba/500/no.png,7,18
+18,New York Knicks,NY,New York,East,Atlantic,109.67,106.33,97.54,#1d428a,https://a.espncdn.com/i/teamlogos/nba/500/ny.png,13,11
+25,Oklahoma City Thunder,OKC,Oklahoma City,West,Northwest,113.08,110.71,100.32,#007ac1,https://a.espncdn.com/i/teamlogos/nba/500/okc.png,12,12
+19,Orlando Magic,ORL,Orlando,East,Southeast,107.86,109.5,97.99,#0150b5,https://a.espncdn.com/i/teamlogos/nba/500/orl.png,11,11
+20,Philadelphia 76ers,PHI,Philadelphia,East,Atlantic,112.12,111.24,99.84,#1d428a,https://a.espncdn.com/i/teamlogos/nba/500/phi.png,18,7
+21,Phoenix Suns,PHX,Phoenix,West,Pacific,111.87,114.35,99.42,#29127a,https://a.espncdn.com/i/teamlogos/nba/500/phx.png,10,13
+22,Portland Trail Blazers,POR,Portland,West,Northwest,113.96,110.12,102.09,#e03a3e,https://a.espncdn.com/i/teamlogos/nba/500/por.png,15,9
+23,Sacramento Kings,SAC,Sacramento,West,Pacific,106.13,118.43,100.71,#5a2d81,https://a.espncdn.com/i/teamlogos/nba/500/sac.png,3,20
+24,San Antonio Spurs,SA,San Antonio,West,Southwest,117.44,106.76,100.88,#000000,https://a.espncdn.com/i/teamlogos/nba/500/sa.png,20,5
+28,Toronto Raptors,TOR,Toronto,East,Atlantic,113.39,111.83,99.85,#d91244,https://a.espncdn.com/i/teamlogos/nba/500/tor.png,10,13
+26,Utah Jazz,UTAH,Utah,West,Northwest,109.88,114.92,101.38,#4e008e,https://a.espncdn.com/i/teamlogos/nba/500/utah.png,7,18
+27,Washington Wizards,WSH,Washington,East,Southeast,109.92,115.88,99.94,#e31837,https://a.espncdn.com/i/teamlogos/nba/500/wsh.png,9,15

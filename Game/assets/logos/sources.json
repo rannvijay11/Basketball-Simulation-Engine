@@ -1,0 +1,133 @@
+{
+  "leagues": {
+    "nba_2026_27": {
+      "file": "leagues/nba_2026_27.png",
+      "url": "https://a.espncdn.com/i/teamlogos/leagues/500/nba.png"
+    }
+  },
+  "note": "Team and league logos are trademarks of the NBA and its teams. Bundled for identification in a non-commercial simulation; all rights remain with the respective owners. Ratings and salaries in the data pack are simulation inputs derived from public season averages.",
+  "provider": "ESPN",
+  "provider_url": "https://www.espn.com/nba/",
+  "teams": {
+    "Atlanta Hawks": {
+      "file": "teams/atl.png",
+      "url": "https://a.espncdn.com/i/teamlogos/nba/500/atl.png"
+    },
+    "Boston Celtics": {
+      "file": "teams/bos.png",
+      "url": "https://a.espncdn.com/i/teamlogos/nba/500/bos.png"
+    },
+    "Brooklyn Nets": {
+      "file": "teams/bkn.png",
+      "url": "https://a.espncdn.com/i/teamlogos/nba/500/bkn.png"
+    },
+    "Charlotte Hornets": {
+      "file": "teams/cha.png",
+      "url": "https://a.espncdn.com/i/teamlogos/nba/500/cha.png"
+    },
+    "Chicago Bulls": {
+      "file": "teams/chi.png",
+      "url": "https://a.espncdn.com/i/teamlogos/nba/500/chi.png"
+    },
+    "Cleveland Cavaliers": {
+      "file": "teams/cle.png",
+      "url": "https://a.espncdn.com/i/teamlogos/nba/500/cle.png"
+    },
+    "Dallas Mavericks": {
+      "file": "teams/dal.png",
+      "url": "https://a.espncdn.com/i/teamlogos/nba/500/dal.png"
+    },
+    "Denver Nuggets": {
+      "file": "teams/den.png",
+      "url": "https://a.espncdn.com/i/teamlogos/nba/500/den.png"
+    },
+    "Detroit Pistons": {
+      "file": "teams/det.png",
+      "url": "https://a.espncdn.com/i/teamlogos/nba/500/det.png"
+    },
+    "Golden State Warriors": {
+      "file": "teams/gs.png",
+      "url": "https://a.espncdn.com/i/teamlogos/nba/500/gs.png"
+    },
+    "Houston Rockets": {
+      "file": "teams/hou.png",
+      "url": "https://a.espncdn.com/i/teamlogos/nba/500/hou.png"
+    },
+    "Indiana Pacers": {
+      "file": "teams/ind.png",
+      "url": "https://a.espncdn.com/i/teamlogos/nba/500/ind.png"
+    },
+    "LA Clippers": {
+      "file": "teams/lac.png",
+      "url": "https://a.espncdn.com/i/teamlogos/nba/500/lac.png"
+    },
+    "Los Angeles Lakers": {
+      "file": "teams/lal.png",
+      "url": "https://a.espncdn.com/i/teamlogos/nba/500/lal.png"
+    },
+    "Memphis Grizzlies": {
+      "file": "teams/mem.png",
+      "url": "https://a.espncdn.com/i/teamlogos/nba/500/mem.png"
+    },
+    "Miami Heat": {
+      "file": "teams/mia.png",
+      "url": "https://a.espncdn.com/i/teamlogos/nba/500/mia.png"
+    },
+    "Milwaukee Bucks": {
+      "file": "teams/mil.png",
+      "url": "https://a.espncdn.com/i/teamlogos/nba/500/mil.png"
+    },
+    "Minnesota Timberwolves": {
+      "file": "teams/min.png",
+      "url": "https://a.espncdn.com/i/teamlogos/nba/500/min.png"
+    },
+    "New Orleans Pelicans": {
+      "file": "teams/no.png",
+      "url": "https://a.espncdn.com/i/teamlogos/nba/500/no.png"
+    },
+    "New York Knicks": {
+      "file": "teams/ny.png",
+      "url": "https://a.espncdn.com/i/teamlogos/nba/500/ny.png"
+    },
+    "Oklahoma City Thunder": {
+      "file": "teams/okc.png",
+      "url": "https://a.espncdn.com/i/teamlogos/nba/500/okc.png"
+    },
+    "Orlando Magic": {
+      "file": "teams/orl.png",
+      "url": "https://a.espncdn.com/i/teamlogos/nba/500/orl.png"
+    },
+    "Philadelphia 76ers": {
+      "file": "teams/phi.png",
+      "url": "https://a.espncdn.com/i/teamlogos/nba/500/phi.png"
+    },
+    "Phoenix Suns": {
+      "file": "teams/phx.png",
+      "url": "https://a.espncdn.com/i/teamlogos/nba/500/phx.png"
+    },
+    "Portland Trail Blazers": {
+      "file": "teams/por.png",
+      "url": "https://a.espncdn.com/i/teamlogos/nba/500/por.png"
+    },
+    "Sacramento Kings": {
+      "file": "teams/sac.png",
+      "url": "https://a.espncdn.com/i/teamlogos/nba/500/sac.png"
+    },
+    "San Antonio Spurs": {
+      "file": "teams/sa.png",
+      "url": "https://a.espncdn.com/i/teamlogos/nba/500/sa.png"
+    },
+    "Toronto Raptors": {
+      "file": "teams/tor.png",
+      "url": "https://a.espncdn.com/i/teamlogos/nba/500/tor.png"
+    },
+    "Utah Jazz": {
+      "file": "teams/utah.png",
+      "url": "https://a.espncdn.com/i/teamlogos/nba/500/utah.png"
+    },
+    "Washington Wizards": {
+      "file": "teams/wsh.png",
+      "url": "https://a.espncdn.com/i/teamlogos/nba/500/wsh.png"
+    }
+  }
+}

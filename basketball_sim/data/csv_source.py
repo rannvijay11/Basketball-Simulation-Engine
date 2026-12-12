@@ -23,6 +23,15 @@ def load_teams_csv(path: str | Path, players_path: str | Path | None = None) -> 
                     offense=_float(row, ("offense", "off_rating", "ortg"), 114.5),
                     defense=_float(row, ("defense", "def_rating", "drtg"), 114.5),
                     pace=_float(row, ("pace",), 99.5),
+                    team_id=_value(row, ("team_id", "id", "espn_id")) or "",
+                    abbreviation=_value(row, ("abbreviation", "abbr", "abbrev", "code")) or "",
+                    city=_value(row, ("city", "location")) or "",
+                    conference=_value(row, ("conference", "conf")) or "",
+                    division=_value(row, ("division", "div")) or "",
+                    color=_value(row, ("color", "primary_color")) or "",
+                    logo=_value(row, ("logo", "logo_url")) or "",
+                    wins=_int(row, ("wins", "won", "w"), 0),
+                    losses=_int(row, ("losses", "lost", "l"), 0),
                 )
             )
     if players_path:
@@ -61,6 +70,26 @@ def load_players_csv(path: str | Path) -> dict[str, list[Player]]:
                 fitness=_float(row, ("fitness","fit"), 1.0),
                 injured=_bool(row, ("injured","injury")),
                 minutes=int(_float(row, ("minutes","mins"), 0.0)),
+                player_id=_value(row, ("player_id", "id", "espn_id")) or "",
+                age=_int(row, ("age",), 0),
+                jersey=_value(row, ("jersey", "number")) or "",
+                college=_value(row, ("college", "school")) or "",
+                country=_value(row, ("country", "nationality")) or "",
+                games_played=_int(row, ("games_played", "gp", "games"), 0),
+                minutes_per_game=_float(row, ("minutes_per_game", "mpg"), 0.0),
+                points_per_game=_float(row, ("points_per_game", "ppg"), 0.0),
+                rebounds_per_game=_float(row, ("rebounds_per_game", "rpg"), 0.0),
+                assists_per_game=_float(row, ("assists_per_game", "apg"), 0.0),
+                steals_per_game=_float(row, ("steals_per_game", "spg"), 0.0),
+                blocks_per_game=_float(row, ("blocks_per_game", "bpg"), 0.0),
+                turnovers_per_game=_float(row, ("turnovers_per_game", "tov"), 0.0),
+                fg_pct=_float(row, ("fg_pct", "fg"), 0.0),
+                tp_pct=_float(row, ("tp_pct", "three_pct", "3p"), 0.0),
+                ft_pct=_float(row, ("ft_pct", "ft"), 0.0),
+                salary=_int(row, ("salary",), 0),
+                contract_years=_int(row, ("contract_years", "years"), 1),
+                potential=_float(row, ("potential",), 1.0),
+                peak_age=_int(row, ("peak_age",), 27),
             ))
     return squads
 
@@ -113,3 +142,13 @@ def _bool(row: dict[str, Any], names: Iterable[str]) -> bool:
     if v is None:
         return False
     return v.strip().lower() in {"1","true","yes","y"}
+
+
+def _int(row: dict[str, Any], names: Iterable[str], default: int) -> int:
+    v = _value(row, names)
+    if v is None:
+        return default
+    try:
+        return int(float(v))
+    except (TypeError, ValueError):
+        return default

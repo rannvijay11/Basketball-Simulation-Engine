@@ -9,3 +9,8 @@ build/
 venv/
 .DS_Store
 season_state.json
+career.json
+tools/cache/
+Game/tools/.cache/
+Game/saves/*.json
+!Game/saves/.gitkeep

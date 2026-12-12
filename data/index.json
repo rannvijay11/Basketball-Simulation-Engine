@@ -1,0 +1,16 @@
+{
+  "leagues": [
+    {
+      "id": "nba_2026_27",
+      "name": "NBA (2026-27)",
+      "country": "USA",
+      "level": 1,
+      "kind": "league",
+      "season": "2026-27",
+      "teams": 30,
+      "players": 529,
+      "source": "ESPN public JSON (teams, standings, rosters, player season averages)"
+    }
+  ],
+  "competitions": []
+}
