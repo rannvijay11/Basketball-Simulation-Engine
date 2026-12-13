@@ -105,13 +105,13 @@ def _build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("serve", help="start local web UI")
     p.add_argument("--host", default="127.0.0.1")
-    p.add_argument("--port", type=int, default=8000)
+    p.add_argument("--port", type=int, default=8002)
     p.add_argument("--open", action="store_true")
     p.set_defaults(func=cmd_serve)
 
     p = sub.add_parser("ui", help="start local web UI and open browser")
     p.add_argument("--host", default="127.0.0.1")
-    p.add_argument("--port", type=int, default=8000)
+    p.add_argument("--port", type=int, default=8002)
     p.add_argument("--no-open", action="store_true")
     p.set_defaults(func=cmd_ui)
 

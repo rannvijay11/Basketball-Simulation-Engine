@@ -77,7 +77,7 @@ def _build_parser() -> argparse.ArgumentParser:
 
     serve = sub.add_parser("serve", help="Start the local web UI")
     serve.add_argument("--host", default="127.0.0.1")
-    serve.add_argument("--port", type=int, default=8127)
+    serve.add_argument("--port", type=int, default=8128)
     serve.add_argument("--open", action="store_true")
     serve.set_defaults(func=cmd_serve)
 

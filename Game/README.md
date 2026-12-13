@@ -36,8 +36,8 @@ python3 -m Game sim --season --playoffs
 python3 -m Game sim --offseason
 
 # Browser UI
-python3 -m Game serve --port 8127 --open
-# then open http://127.0.0.1:8127
+python3 -m Game serve --port 8128 --open
+# then open http://127.0.0.1:8128
 ```
 
 `new`, `sim`, `sign`, `release` and `trade` write the save automatically. Use
@@ -79,7 +79,7 @@ python3 -m Game serve --port 8127 --open
 ## Browser UI
 
 `python3 -m Game serve` starts a dependency-free single-page app on
-`127.0.0.1:8127` (configurable with `--host`/`--port`).
+`127.0.0.1:8128` (configurable with `--host`/`--port`).
 
 Pages: Dashboard, Roster, Free Agency, Trades, Schedule, League, Playoffs,
 Inbox. The first launch opens a "new career" modal with team search. The

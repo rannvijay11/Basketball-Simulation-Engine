@@ -1045,9 +1045,16 @@ def _load_saved() -> None:
         STATE["career"] = None
 
 
-def serve(host: str = "127.0.0.1", port: int = 8127, open_browser: bool = False) -> None:
+def serve(host: str = "127.0.0.1", port: int = 8128, open_browser: bool = False) -> None:
     _load_saved()
-    server = ThreadingHTTPServer((host, port), Handler)
+    try:
+        server = ThreadingHTTPServer((host, port), Handler)
+    except OSError as exc:
+        print(
+            f"Could not start on http://{host}:{port}/ ({exc}). "
+            "Another server may already be using that port; pass --port to choose another."
+        )
+        return
     url = f"http://{host}:{port}/"
     print(f"NBA career UI on {url}")
     if open_browser:

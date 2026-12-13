@@ -162,7 +162,7 @@ def _read_json(handler: BaseHTTPRequestHandler) -> dict[str, Any]:
     return json.loads(raw.decode("utf-8")) if raw else {}
 
 
-def create_server(host: str = "127.0.0.1", port: int = 8000) -> ThreadingHTTPServer:
+def create_server(host: str = "127.0.0.1", port: int = 8002) -> ThreadingHTTPServer:
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):  # noqa: N802
             path = urlparse(self.path).path
@@ -251,7 +251,7 @@ def open_url(url: str) -> None:
     webbrowser.open(url)
 
 
-def serve(host: str = "127.0.0.1", port: int = 8000, open_browser: bool = False) -> None:
+def serve(host: str = "127.0.0.1", port: int = 8002, open_browser: bool = False) -> None:
     server = create_server(host, port)
     url = f"http://{host}:{port}/"
     print(f"Basketball Sim UI running at {url}")

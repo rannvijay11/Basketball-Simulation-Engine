@@ -37,7 +37,7 @@ python3 -m basketball_sim ui   # local web UI (opens browser)
 - `season` — standings + Monte Carlo title/playoff projections + player leaders
 - `playoffs` — bracket title probabilities (best-of series)
 - `career` — multi-season NBA career with playoffs, draft, free agency and development
-- `ui` / `serve` — local web UI (`http://127.0.0.1:8000/`)
+- `ui` / `serve` — local web UI (`http://127.0.0.1:8002/`)
 
 Use `--json` on most commands for machine-readable output.
 
@@ -109,10 +109,10 @@ python3 -m Game new --manager "Alex Morgan" --team Lakers --seed 2027
 python3 -m Game show
 python3 -m Game sim --matchdays 5
 python3 -m Game sim --season --playoffs
-python3 -m Game serve --port 8127 --open
+python3 -m Game serve --port 8128 --open
 ```
 
-The UI runs on `http://127.0.0.1:8127/` with Dashboard, Roster, Free Agency,
+The UI runs on `http://127.0.0.1:8128/` with Dashboard, Roster, Free Agency,
 Trades, Schedule, League, Playoffs and Inbox pages. Team and league logos are
 bundled locally; runtime needs no network access. See
 [`Game/README.md`](Game/README.md) for the API, save format and asset
@@ -125,16 +125,16 @@ The engine's own UI:
 ```bash
 python3 -m basketball_sim ui
 # or
-python3 -m basketball_sim serve --port 8000
+python3 -m basketball_sim serve --port 8002
 ```
 
 It supports ruleset selection, CSV inputs, state loading,
 match/play/season/playoffs simulation, and saving season state.
 
-The manager-career UI is separate and runs on port 8127:
+The manager-career UI is separate and runs on port 8128:
 
 ```bash
-python3 -m Game serve --port 8127 --open
+python3 -m Game serve --port 8128 --open
 # or
 ./run_ui.sh
 ```
