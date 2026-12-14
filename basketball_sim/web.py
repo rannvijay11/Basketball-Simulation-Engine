@@ -13,6 +13,7 @@ from urllib.parse import urlparse
 from .config import DEFAULT_RULESET, RULESETS, get_ruleset
 from .data.csv_source import load_teams_csv
 from .data.models import Team
+from .data.packs import available_leagues, load_pack
 from .data.sample import build_sample_teams
 from .ratings.models import GameModel
 from .sim.game import GameSimulator
@@ -44,7 +45,8 @@ table{width:100%;border-collapse:collapse}th,td{padding:8px 6px;border-bottom:1p
     <h3 style='margin:0 0 8px'>Setup</h3>
     <label>Ruleset</label>
     <select id='ruleset'><option value='nba'>NBA</option><option value='fiba'>FIBA</option><option value='euroleague'>EuroLeague</option></select>
-    <label>Teams CSV (optional)</label><input id='teamsCsv' placeholder='data/teams.csv'/>
+    <label>League pack</label><select id='pack'><option value=''>Built-in demo teams</option></select>
+    <label>Teams CSV (optional, overrides pack)</label><input id='teamsCsv' placeholder='data/teams.csv'/>
     <label>Players CSV (optional)</label><input id='playersCsv' placeholder='data/players.csv'/>
     <label>Season state JSON (optional)</label><input id='statePath' placeholder='season_state.json'/>
     <div class='row'>
@@ -89,35 +91,40 @@ table{width:100%;border-collapse:collapse}th,td{padding:8px 6px;border-bottom:1p
 let teams=[];
 function showTab(name){document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t.dataset.tab===name));['match','play','season','playoffs'].forEach(id=>document.getElementById('tab-'+id).classList.toggle('hidden',id!==name));}
 function v(id){return document.getElementById(id).value;} function n(id){const x=v(id); return x===''?null:Number(x);} function esc(s){return String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');}
-function payload(){return {ruleset:v('ruleset'), teams_csv:v('teamsCsv')||null, players_csv:v('playersCsv')||null, state:v('statePath')||null, seed:n('seed')};}
-async function api(path, body){const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}); const d=await r.json(); if(!r.ok) throw new Error(d.error||'Request failed'); return d;}
+function payload(){return {ruleset:v('ruleset'), pack:v('pack')||null, teams_csv:v('teamsCsv')||null, players_csv:v('playersCsv')||null, state:v('statePath')||null, seed:n('seed')};}
+async function api(path, body, method='POST'){const r=await fetch(path,{method,headers: body?{'Content-Type':'application/json'}:{},body: body?JSON.stringify(body):undefined}); const d=await r.json(); if(!r.ok) throw new Error(d.error||'Request failed'); return d;}
 function setErr(m=''){document.getElementById('err').textContent=m;}
 function fill(){for(const id of ['home','away','phome','paway']){const s=document.getElementById(id); s.innerHTML=teams.map(t=>`<option value="${esc(t.name)}">${esc(t.name)}</option>`).join('');} if(teams[1]){away.value=teams[1].name; paway.value=teams[1].name;}}
-async function loadTeams(){setErr(''); try{const d=await api('/api/teams',payload()); teams=d.teams; fill(); document.getElementById('status').textContent=`Loaded ${teams.length} teams (${d.ruleset}).`; document.getElementById('out').innerHTML=`<table><thead><tr><th>Team</th><th>Off</th><th>Def</th><th>Pace</th><th>Roster</th></tr></thead><tbody>${teams.map(t=>`<tr><td>${esc(t.name)}</td><td>${t.offense}</td><td>${t.defense}</td><td>${t.pace}</td><td>${t.roster_size}</td></tr>`).join('')}</tbody></table>`;}catch(e){setErr(e.message)}}
+async function loadPacks(){try{const d=await api('/api/packs',null,'GET'); const sel=document.getElementById('pack'); sel.innerHTML='<option value="">Built-in demo teams</option>' + (d.leagues||[]).map(p=>`<option value="${esc(p.id)}">${esc(p.name)} (${p.teams||0} teams)</option>`).join(''); if((d.leagues||[]).length){ sel.value=d.leagues[0].id; }}catch(e){ /* packs are optional */ }}
+async function loadTeams(){setErr(''); try{const d=await api('/api/teams',payload()); teams=d.teams; fill(); document.getElementById('status').textContent=`Loaded ${teams.length} teams (${d.ruleset})${d.pack?` from ${d.pack}`:''}.`; document.getElementById('out').innerHTML=`<table><thead><tr><th>Team</th><th>Off</th><th>Def</th><th>Pace</th><th>Roster</th></tr></thead><tbody>${teams.map(t=>`<tr><td>${esc(t.name)}</td><td>${t.offense}</td><td>${t.defense}</td><td>${t.pace}</td><td>${t.roster_size}</td></tr>`).join('')}</tbody></table>`;}catch(e){setErr(e.message)}}
 async function runMatch(){setErr(''); try{const d=await api('/api/match',{...payload(),home:v('home'),away:v('away'),sims:n('sims')??2000}); const f=d.forecast; const mc=d.monte_carlo; document.getElementById('out').innerHTML=`<div class='cards'><div class='card'><div class='k'>${esc(f.home)} win</div><div class='v'>${(f.home_win*100).toFixed(1)}%</div></div><div class='card'><div class='k'>${esc(f.away)} win</div><div class='v'>${(f.away_win*100).toFixed(1)}%</div></div><div class='card'><div class='k'>Expected (${d.ruleset.toUpperCase()})</div><div class='v'>${f.expected_home_points.toFixed(1)}-${f.expected_away_points.toFixed(1)}</div></div><div class='card'><div class='k'>Spread / Total</div><div class='v' style='font-size:18px'>${f.expected_spread.toFixed(1)} / ${f.expected_total.toFixed(1)}</div></div></div><h3>Top scorelines</h3><table><thead><tr><th>Score</th><th>Prob</th></tr></thead><tbody>${f.top_scorelines.map(s=>`<tr><td>${esc(s.score)}</td><td>${(s.probability*100).toFixed(1)}%</td></tr>`).join('')}</tbody></table>${mc?`<p class='muted'>Monte Carlo ${mc.simulations}: ${(mc.home_win*100).toFixed(1)}% / ${(mc.away_win*100).toFixed(1)}%, avg ${mc.average_home_points.toFixed(1)}-${mc.average_away_points.toFixed(1)}</p>`:''}`;}catch(e){setErr(e.message)}}
 function renderEvents(events, all){const interesting=new Set(['three','two','free_throws','period_end','final','foul_out','block','substitution']); const list=(events||[]).filter(e=>all||interesting.has(e.kind)); return `<div class='events'>${list.map(e=>`<div class='event'><div class='minute'>${e.minute}'</div><div><strong>${esc(e.kind)}</strong> <span class='muted'>${esc(e.team||'')}</span> ${e.player?`<span>${esc(e.player)}</span>`:''} ${e.detail?`<span class='muted'>— ${esc(e.detail)}</span>`:''}</div></div>`).join('')||'<div class=event><div>No events</div></div>'}</div>`;}
 async function runPlay(){setErr(''); try{const d=await api('/api/play',{...payload(),home:v('phome'),away:v('paway')}); const r=d.result; const box=(side)=>{const s=r.stats[side]; const rows=(s.players||[]).filter(p=>p.points||p.rebounds||p.assists||p.minutes).slice(0,10).map(p=>`<tr><td>${esc(p.name)}</td><td>${p.position}</td><td>${p.minutes||0}</td><td>${p.points}</td><td>${p.rebounds}</td><td>${p.assists}</td><td>${esc(p.fg)}</td><td>${esc(p.tp)}</td><td>${p.fouls||0}</td></tr>`).join(''); return `<h3>${esc(s.team)}</h3><table><thead><tr><th>Player</th><th>Pos</th><th>Min</th><th>Pts</th><th>Reb</th><th>Ast</th><th>FG</th><th>3P</th><th>PF</th></tr></thead><tbody>${rows||'<tr><td colspan=9 class=muted>No stats</td></tr>'}</tbody></table>`;}; document.getElementById('out').innerHTML=`<div class='cards'><div class='card'><div class='k'>Final (${d.ruleset.toUpperCase()})</div><div class='v' style='font-size:22px'>${esc(r.home)} ${r.home_points}-${r.away_points} ${esc(r.away)}</div></div></div>${box('home')}${box('away')}<h3>Events</h3>${renderEvents(r.events, document.getElementById('allEvents').checked)}`;}catch(e){setErr(e.message)}}
 async function runSeason(){setErr(''); try{const d=await api('/api/season',{...payload(),sims:n('seasonSims')??500,playoff_spots:n('playoffSpots')??4,fast:v('seasonMode')==='fast',save_state:v('saveState')||null}); const s=d.season; const rows=(s.table||[]).map((r,i)=>`<tr><td>${i+1}</td><td>${esc(r.team)}</td><td>${r.won}</td><td>${r.lost}</td><td>${r.win_pct.toFixed(3)}</td><td>${r.point_diff}</td></tr>`).join(''); const proj=(d.projections||[]).map((p,i)=>`<tr><td>${i+1}</td><td>${esc(p.team)}</td><td>${(p.title_probability*100).toFixed(1)}%</td><td>${(p.playoff_probability*100).toFixed(1)}%</td><td>${p.average_wins.toFixed(1)}</td><td>${p.average_losses.toFixed(1)}</td></tr>`).join(''); const leaders=(s.player_stats||[]).slice().sort((a,b)=>b.points-a.points||b.assists-a.assists).slice(0,10).map(p=>`<tr><td>${esc(p.name)}</td><td>${esc(p.team)}</td><td>${p.points}</td><td>${p.rebounds}</td><td>${p.assists}</td><td>${p.minutes}</td><td>${Number(p.form||0).toFixed(2)}</td><td>${Number(p.fitness||0).toFixed(2)}</td></tr>`).join(''); document.getElementById('out').innerHTML=`<div class='cards'><div class='card'><div class='k'>Top seed</div><div class='v' style='font-size:20px'>${esc(s.champion||'')}</div></div><div class='card'><div class='k'>Ruleset</div><div class='v' style='font-size:20px'>${esc(d.ruleset.toUpperCase())}</div></div><div class='card'><div class='k'>Saved state</div><div class='v' style='font-size:16px'>${esc(d.saved_state||'no')}</div></div></div><h3>Standings</h3><table><thead><tr><th>#</th><th>Team</th><th>W</th><th>L</th><th>PCT</th><th>Diff</th></tr></thead><tbody>${rows}</tbody></table><h3>Projections</h3><table><thead><tr><th>#</th><th>Team</th><th>Title</th><th>Playoffs</th><th>Avg W</th><th>Avg L</th></tr></thead><tbody>${proj||'<tr><td colspan=6 class=muted>No projections</td></tr>'}</tbody></table><h3>Player leaders (progression)</h3><table><thead><tr><th>Player</th><th>Team</th><th>Pts</th><th>Reb</th><th>Ast</th><th>Min</th><th>Form</th><th>Fit</th></tr></thead><tbody>${leaders||'<tr><td colspan=8 class=muted>No player progression stats (fast mode or no players)</td></tr>'}</tbody></table>`;}catch(e){setErr(e.message)}}
 async function runPlayoffs(){setErr(''); try{const list=v('bracketTeams').split(',').map(s=>s.trim()).filter(Boolean); const d=await api('/api/playoffs',{...payload(),teams:list.length?list:null,sims:n('playoffSims')??500,best_of:n('bestOf')??7}); const rows=(d.champion_probabilities||[]).map(p=>`<tr><td>${esc(p.team)}</td><td>${(p.champion_probability*100).toFixed(1)}%</td><td>${p.wins}</td></tr>`).join(''); document.getElementById('out').innerHTML=`<h3>Playoff title probabilities (${esc(d.ruleset.toUpperCase())}, best-of-${d.best_of})</h3><table><thead><tr><th>Team</th><th>Title</th><th>Wins</th></tr></thead><tbody>${rows}</tbody></table>`;}catch(e){setErr(e.message)}}
-loadTeams();
+(async()=>{await loadPacks(); await loadTeams();})();
 </script></body></html>"""
 
 
-def _load_teams_payload(payload: dict[str, Any]) -> list[Team]:
+def _load_teams_payload(payload: dict[str, Any]) -> tuple[list[Team], str | None]:
     teams_csv = payload.get("teams_csv")
     players_csv = payload.get("players_csv")
+    pack = str(payload.get("pack") or "").strip() or None
     if teams_csv:
         tp = Path(teams_csv)
         if not players_csv:
             c = tp.with_name("players.csv")
             players_csv = str(c) if c.exists() else None
         teams = load_teams_csv(teams_csv, players_csv)
+    elif pack:
+        teams, meta = load_pack(pack)
+        pack = str(meta.get("name") or pack)
     else:
         teams = build_sample_teams()
     state = payload.get("state")
     if state:
         _apply_state(teams, state)
-    return teams
+    return teams, pack
 
 
 def _apply_state(teams: list[Team], state_path: str) -> list[Team]:
@@ -177,6 +184,9 @@ def create_server(host: str = "127.0.0.1", port: int = 8002) -> ThreadingHTTPSer
             if path == "/api/health":
                 _json(self, 200, {"ok": True})
                 return
+            if path == "/api/packs":
+                _json(self, 200, {"leagues": available_leagues()})
+                return
             _json(self, 404, {"error": "Not found"})
 
         def do_POST(self):  # noqa: N802
@@ -184,10 +194,10 @@ def create_server(host: str = "127.0.0.1", port: int = 8002) -> ThreadingHTTPSer
             try:
                 payload = _read_json(self)
                 ruleset = get_ruleset(payload.get("ruleset") or DEFAULT_RULESET)
-                teams = _load_teams_payload(payload)
+                teams, pack_name = _load_teams_payload(payload)
                 model = GameModel.from_teams({t.name: t for t in teams}, ruleset=ruleset)
                 if path == "/api/teams":
-                    _json(self, 200, {"ruleset": ruleset.name, "teams": [{"name": t.name, "offense": t.offense, "defense": t.defense, "pace": t.pace, "roster_size": len(t.players)} for t in teams]})
+                    _json(self, 200, {"ruleset": ruleset.name, "pack": pack_name, "teams": [{"name": t.name, "offense": t.offense, "defense": t.defense, "pace": t.pace, "roster_size": len(t.players)} for t in teams]})
                     return
                 if path == "/api/match":
                     sim = GameSimulator(model, rng=make_rng(payload.get("seed")), ruleset=ruleset)
