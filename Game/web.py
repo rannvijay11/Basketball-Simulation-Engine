@@ -253,7 +253,10 @@ label{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--m
 const $ = (sel) => document.querySelector(sel);
 const el = (tag, attrs={}, html="") => {
   const n = document.createElement(tag);
-  for (const [k,v] of Object.entries(attrs)) {
+  // Accept el("div","card") as shorthand for el("div",{class:"card"}).
+  // Some browsers crash with "Invalid qualified name: '0'" otherwise.
+  if (typeof attrs === "string") n.className = attrs;
+  else for (const [k,v] of Object.entries(attrs || {})) {
     if (k === "class") n.className = v;
     else if (k.startsWith("on")) n.addEventListener(k.slice(2), v);
     else n.setAttribute(k, v);
