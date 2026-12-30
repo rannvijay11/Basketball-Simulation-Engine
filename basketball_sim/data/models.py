@@ -43,6 +43,7 @@ class Player:
     peak_age: int = 27
     injury_games: int = 0
     draft_year: int = 0
+    personality: str = ""
 
     def __post_init__(self) -> None:
         self.position = self.position.upper().strip()
@@ -118,6 +119,7 @@ class Player:
             "peak_age": self.peak_age,
             "injury_games": self.injury_games,
             "draft_year": self.draft_year,
+            "personality": self.personality,
         }
 
     @classmethod
@@ -157,6 +159,7 @@ class Player:
             peak_age=int(data.get("peak_age", 27) or 27),
             injury_games=int(data.get("injury_games", 0) or 0),
             draft_year=int(data.get("draft_year", 0) or 0),
+            personality=str(data.get("personality", "")),
         )
 
 
@@ -182,6 +185,9 @@ class Team:
     logo: str = ""
     wins: int = 0
     losses: int = 0
+    personality: str = ""
+    offense_style: str = ""
+    defense_style: str = ""
 
     def __post_init__(self) -> None:
         if not self.name.strip():
@@ -205,6 +211,9 @@ class Team:
             "logo": self.logo,
             "wins": self.wins,
             "losses": self.losses,
+            "personality": self.personality,
+            "offense_style": self.offense_style,
+            "defense_style": self.defense_style,
         }
 
     @classmethod
@@ -224,6 +233,9 @@ class Team:
             logo=str(data.get("logo", "")),
             wins=int(data.get("wins", 0) or 0),
             losses=int(data.get("losses", 0) or 0),
+            personality=str(data.get("personality", "")),
+            offense_style=str(data.get("offense_style", "")),
+            defense_style=str(data.get("defense_style", "")),
         )
 
 
@@ -249,6 +261,7 @@ class Event:
     player: str | None = None
     points: int = 0
     detail: str | None = None
+    play_id: str | None = None
 
 
 @dataclass

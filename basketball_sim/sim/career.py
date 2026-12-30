@@ -579,6 +579,9 @@ class Career:
                 pace=team.pace if team.pace > 0 else 99.5,
                 # The play-by-play simulator needs the actual rotation.
                 players=list(team.players),
+                personality=team.personality,
+                offense_style=team.offense_style,
+                defense_style=team.defense_style,
             )
         return derived
 
@@ -646,7 +649,13 @@ class Career:
                 row["streak"].append("L")
             row["streak"] = row["streak"][-10:]
 
-    def play_next_game(self, *, focus_team: str | None = None, use_playbyplay: bool = False) -> dict[str, Any]:
+    def play_next_game(
+        self,
+        *,
+        focus_team: str | None = None,
+        use_playbyplay: bool = False,
+        preferred_lineups: dict[str, list[str]] | None = None,
+    ) -> dict[str, Any]:
         if self.phase != "regular":
             raise ValueError(f"cannot play a regular-season game in phase {self.phase!r}")
         if self.game_index >= len(self.schedule):
@@ -664,7 +673,7 @@ class Career:
                 rng=self.rng,
                 ruleset="nba",
             )
-            game = simulator.simulate(fixture.home, fixture.away)
+            game = simulator.simulate(fixture.home, fixture.away, preferred_lineups=preferred_lineups)
             result = {
                 "home": game.home,
                 "away": game.away,
@@ -676,6 +685,18 @@ class Career:
             }
             if focus_team in {fixture.home, fixture.away}:
                 result["box_score"] = game.stats
+                result["events"] = [
+                    {
+                        "minute": event.minute,
+                        "team": event.team,
+                        "kind": event.kind,
+                        "player": event.player,
+                        "points": event.points,
+                        "detail": event.detail,
+                        "play_id": event.play_id,
+                    }
+                    for event in game.events
+                ]
         else:
             game = self.simulator().simulate(fixture.home, fixture.away)
             result = {
@@ -717,6 +738,7 @@ class Career:
         *,
         focus_team: str | None = None,
         use_playbyplay: bool = False,
+        preferred_lineups: dict[str, list[str]] | None = None,
     ) -> list[dict[str, Any]]:
         """Play every fixture on the current schedule date."""
         if self.phase != "regular":
@@ -734,6 +756,7 @@ class Career:
                 self.play_next_game(
                     focus_team=focus_team,
                     use_playbyplay=use_playbyplay,
+                    preferred_lineups=preferred_lineups,
                 )
             )
         return played

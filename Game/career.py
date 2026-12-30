@@ -9,7 +9,9 @@ engine's RNG stream intact.  The simulation world itself lives in
 from __future__ import annotations
 
 import json
+import hashlib
 from dataclasses import dataclass, field
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Any, Iterable
 
@@ -32,12 +34,24 @@ OFFENSE_STYLES: dict[str, float] = {
     "Pace & Space": 9.0,
     "Inside": 7.0,
     "Perimeter": 5.0,
+    "Motion": 6.0,
+    "Transition": 8.0,
 }
 DEFENSE_STYLES: dict[str, float] = {
     "Man": 0.0,
     "Switch": 8.0,
     "Drop": 5.0,
     "Zone": 3.0,
+    "Pressure": 6.0,
+}
+PLAYER_PERSONALITIES = ("Floor general", "Shot creator", "3-and-D", "Rim runner", "Glass cleaner")
+TEAM_IDENTITIES = {
+    "Pace & Space": ("Pace & Space", "Switch"),
+    "Interior attack": ("Inside", "Drop"),
+    "Motion offense": ("Motion", "Man"),
+    "Transition pressure": ("Transition", "Pressure"),
+    "Perimeter heavy": ("Perimeter", "Zone"),
+    "Balanced": ("Balanced", "Man"),
 }
 
 
@@ -149,6 +163,10 @@ class ManagerCareer:
         tactics: dict[str, str] | None = None,
         applied_tactics_bonus: float = 0.0,
         seed: int = 2027,
+        day: int = 0,
+        season_day: int = 0,
+        actions_today: list[str] | None = None,
+        lineup: list[str] | None = None,
     ) -> None:
         self.world = world
         self.manager = manager
@@ -159,6 +177,44 @@ class ManagerCareer:
         self._applied_tactics_bonus = float(applied_tactics_bonus)
         self.seed = int(seed)
         self.job_offers: list[JobOffer] = []
+        self.day = int(day)
+        self.season_day = int(season_day)
+        self.actions_today = list(actions_today or [])
+        self.lineup = list(lineup or [])
+        self.last_day_matches: list[dict[str, Any]] = []
+        self._assign_simulated_identities()
+
+    @staticmethod
+    def _stable_index(value: str, count: int) -> int:
+        digest = hashlib.blake2b(value.encode("utf-8"), digest_size=4).digest()
+        return int.from_bytes(digest, "big") % count
+
+    def _assign_simulated_identities(self) -> None:
+        identities = list(TEAM_IDENTITIES)
+        for name, team in self.world.teams.items():
+            if not team.personality:
+                team.personality = identities[self._stable_index(name, len(identities))]
+            offense, defense = TEAM_IDENTITIES.get(
+                team.personality,
+                TEAM_IDENTITIES[identities[self._stable_index(name, len(identities))]],
+            )
+            team.offense_style = team.offense_style or offense
+            team.defense_style = team.defense_style or defense
+            for player in team.players:
+                if not player.personality:
+                    player.personality = PLAYER_PERSONALITIES[
+                        self._stable_index(player.player_id or player.name, len(PLAYER_PERSONALITIES))
+                    ]
+        self._apply_manager_tactics()
+
+    def _apply_manager_tactics(self) -> None:
+        team = self.world.team(self.team)
+        team.offense_style = self.tactics.get("offense", "Balanced")
+        team.defense_style = self.tactics.get("defense", "Man")
+
+    @property
+    def current_date(self) -> date:
+        return date(self.world.season, 10, 20) + timedelta(days=max(0, self.season_day - 1))
 
     # ------------------------------------------------------------------
     # construction
@@ -233,6 +289,7 @@ class ManagerCareer:
         self._detach_tactics_bonus()
         self.tactics = {"offense": offense, "defense": defense}
         self._attach_tactics_bonus()
+        self._apply_manager_tactics()
         self._message(
             "Assistant Coach",
             "Tactics updated",
@@ -271,6 +328,9 @@ class ManagerCareer:
             "abbreviation": team.abbreviation,
             "conference": team.conference,
             "division": team.division,
+            "personality": team.personality,
+            "offense_style": team.offense_style,
+            "defense_style": team.defense_style,
             "logo": self.team_logos.get(team.name),
             "players": [_player_row(p) for p in players],
             "average_overall": round(sum(p.overall for p in team.players) / len(team.players), 3) if team.players else 0.0,
@@ -308,6 +368,7 @@ class ManagerCareer:
 
     def sign_free_agent(self, player_name: str, salary: int | None = None) -> dict[str, Any]:
         record = self.world.sign_free_agent(self.team, player_name, salary)
+        self._assign_simulated_identities()
         self._message(
             "General Manager",
             f"Signed {record['player']}",
@@ -334,6 +395,9 @@ class ManagerCareer:
                     "team": name,
                     "abbreviation": team.abbreviation,
                     "conference": team.conference,
+                    "personality": team.personality,
+                    "offense_style": team.offense_style,
+                    "defense_style": team.defense_style,
                     "logo": self.team_logos.get(name),
                     "wins": record["wins"],
                     "losses": record["losses"],
@@ -359,6 +423,7 @@ class ManagerCareer:
         outgoing_names = list(outgoing)
         incoming_names = list(incoming)
         record = self.world.trade(self.team, partner_name, outgoing_names, incoming_names)
+        self._assign_simulated_identities()
         outgoing_text = ", ".join(item["player"] for item in record["outgoing"]) or "nothing"
         incoming_text = ", ".join(item["player"] for item in record["incoming"]) or "nothing"
         self._message(
@@ -440,6 +505,105 @@ class ManagerCareer:
             ),
         }
 
+    def advance_day(self) -> dict[str, Any]:
+        """Advance one NBA calendar day, simulating an every-other-day slate."""
+        self.day += 1
+        self.season_day += 1
+        self.actions_today = []
+        played: list[dict[str, Any]] = []
+        game_day = self.season_day % 2 == 1
+        if self.world.phase == "regular" and game_day:
+            played = self.world.play_next_matchday(
+                focus_team=self.team,
+                use_playbyplay=True,
+                preferred_lineups={self.team: self.lineup} if self.lineup else None,
+            )
+            mine = [row for row in played if self.team in {row["home"], row["away"]}]
+            for row in mine:
+                row["won"] = (
+                    row["home"] == self.team and row["home_points"] > row["away_points"]
+                ) or (row["away"] == self.team and row["away_points"] > row["home_points"])
+                self.last_day_matches.append(row)
+            self.last_day_matches = self.last_day_matches[-8:]
+        else:
+            for player in self._team().players:
+                if not player.injured:
+                    player.fitness = min(1.2, player.fitness + 0.045 * player.stamina)
+        self._trim_box_scores()
+        return {
+            "day": self.day,
+            "date": self.current_date.isoformat(),
+            "weekday": self.current_date.strftime("%A"),
+            "game_day": bool(played),
+            "matches": played,
+            "team_matches": [row for row in played if self.team in {row["home"], row["away"]}],
+            "phase": self.world.phase,
+        }
+
+    def daily_action(self, kind: str, focus: str = "") -> dict[str, Any]:
+        if self.actions_today:
+            raise ValueError(f"already used {self.actions_today[0]} today")
+        kind = str(kind).strip().lower()
+        players = self._team().players
+        if kind == "training":
+            targets = [p for p in players if not p.injured]
+            attribute = focus if focus in {"offense", "defense", "shooting", "rebounding", "playmaking"} else "offense"
+            for player in targets:
+                setattr(player, attribute, min(1.6, getattr(player, attribute) + 0.006))
+            description = f"Team training focused on {attribute}."
+        elif kind == "brief":
+            for player in players:
+                player.form = min(1.5, player.form + 0.025)
+            description = "The team brief lifted morale and form."
+        elif kind == "rest":
+            for player in players:
+                player.fitness = min(1.2, player.fitness + (0.10 if not player.injured else 0.03))
+            description = "Rest day improved recovery."
+        else:
+            raise ValueError("daily action must be training, brief or rest")
+        self.actions_today.append(kind)
+        self._message("Performance Staff", f"{kind.title()} complete", description)
+        return {"kind": kind, "focus": focus, "day": self.day, "description": description}
+
+    def set_lineup(self, players: list[str]) -> dict[str, Any]:
+        roster = {p.name for p in self._team().players}
+        chosen = list(dict.fromkeys(str(name) for name in players))
+        if any(name not in roster for name in chosen):
+            raise ValueError("lineup contains a player outside your roster")
+        if len(chosen) not in {0, 5}:
+            raise ValueError("choose exactly five starters, or clear the lineup for automatic selection")
+        self.lineup = chosen
+        return {"lineup": list(chosen)}
+
+    def match_view(self, game_index: int | None = None) -> dict[str, Any]:
+        rows = self.world.results
+        candidates = [row for row in rows if "box_score" in row]
+        if game_index is not None:
+            candidates = [row for row in candidates if int(row.get("game_index", -1)) == int(game_index)]
+        if not candidates:
+            raise ValueError("match centre is only available for recent play-by-play games")
+        row = candidates[-1]
+        return dict(row)
+
+    def matches_view(self, limit: int = 24) -> list[dict[str, Any]]:
+        rows = []
+        for row in reversed(self.world.results[-max(1, limit * 2):]):
+            if self.team not in {row.get("home"), row.get("away")}:
+                continue
+            rows.append({
+                "game_index": row.get("game_index"),
+                "matchday": row.get("matchday"),
+                "home": row.get("home"),
+                "away": row.get("away"),
+                "home_points": row.get("home_points"),
+                "away_points": row.get("away_points"),
+                "overtime": row.get("overtime", 0),
+                "has_match_centre": "box_score" in row,
+            })
+            if len(rows) >= limit:
+                break
+        return rows
+
     def advance_matchday(self, count: int = 1) -> dict[str, Any]:
         count = max(1, int(count))
         played: list[dict[str, Any]] = []
@@ -456,6 +620,13 @@ class ManagerCareer:
         mine = [r for r in played if self.team in {r["home"], r["away"]}]
         return {
             "phase": self.world.phase,
+            "day": self.day,
+            "season_day": self.season_day,
+            "date": self.current_date.isoformat(),
+            "weekday": self.current_date.strftime("%A"),
+            "actions_today": list(self.actions_today),
+            "lineup": list(self.lineup),
+            "last_day_matches": list(self.last_day_matches),
             "games": len(played),
             "team_games": len(mine),
             "message": f"Simulated {len(played)} game(s), {len(mine)} involving {self.team}.",
@@ -492,6 +663,9 @@ class ManagerCareer:
             return {"phase": self.world.phase, "message": message, "champion": champion}
         if self.world.phase == "offseason":
             report = self.world.run_offseason()
+            self._assign_simulated_identities()
+            self.season_day = 0
+            self.actions_today = []
             draft = report.get("draft") or {}
             picks = [row for row in draft.get("picks", []) if row.get("team") == self.team]
             pick_text = ", ".join(f"{row['player']} ({row['position']})" for row in picks) or "no picks"
@@ -652,6 +826,9 @@ class ManagerCareer:
                 "average_overall": round(
                     sum(p.overall for p in team.players) / len(team.players), 3
                 ) if team.players else 0.0,
+                "personality": team.personality,
+                "offense_style": team.offense_style,
+                "defense_style": team.defense_style,
             },
             "league": {
                 "id": self.world.league.id,
@@ -684,7 +861,7 @@ class ManagerCareer:
         path.parent.mkdir(parents=True, exist_ok=True)
         payload = {
             "type": "nba27_manager_career",
-            "version": 1,
+            "version": 2,
             "manager": self.manager.as_dict(),
             "world": self.world.to_dict(),
             "team_logos": self.team_logos,
@@ -693,6 +870,11 @@ class ManagerCareer:
             "tactics": self.tactics,
             "applied_tactics_bonus": self._applied_tactics_bonus,
             "seed": self.seed,
+            "day": self.day,
+            "season_day": self.season_day,
+            "actions_today": self.actions_today,
+            "lineup": self.lineup,
+            "last_day_matches": self.last_day_matches,
         }
         path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
 
@@ -711,6 +893,11 @@ class ManagerCareer:
             tactics=dict(payload.get("tactics", {"offense": "Balanced", "defense": "Man"})),
             applied_tactics_bonus=float(payload.get("applied_tactics_bonus", 0.0)),
             seed=int(payload.get("seed", seed if seed is not None else 2027)),
+            day=int(payload.get("day", 0)),
+            season_day=int(payload.get("season_day", 0)),
+            actions_today=list(payload.get("actions_today", [])),
+            lineup=list(payload.get("lineup", [])),
         )
+        career.last_day_matches = list(payload.get("last_day_matches", []))
         career._refresh_job_offers()
         return career

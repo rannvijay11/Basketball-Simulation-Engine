@@ -76,6 +76,39 @@ class ManagerCareerTests(unittest.TestCase):
         self.assertEqual(original["home_points"], replay["home_points"])
         self.assertEqual(original["away_points"], replay["away_points"])
 
+    def test_nba_tactical_identity_daily_actions_and_lineup(self):
+        career = ManagerCareer.create(manager_name="Test Coach", team_name="Lakers", seed=77)
+        team = career._team()
+        self.assertIn(team.personality, {
+            "Pace & Space", "Interior attack", "Motion offense",
+            "Transition pressure", "Perimeter heavy", "Balanced",
+        })
+        self.assertEqual(team.offense_style, career.tactics["offense"])
+        starters = [p["name"] for p in career.roster()["players"][:5]]
+        self.assertEqual(career.set_lineup(starters)["lineup"], starters)
+        career.set_tactics("Motion", "Switch")
+        self.assertEqual(team.offense_style, "Motion")
+        self.assertEqual(team.defense_style, "Switch")
+        career.daily_action("training", "shooting")
+        with self.assertRaises(ValueError):
+            career.daily_action("brief")
+        step = career.advance_day()
+        self.assertEqual(step["day"], 1)
+        self.assertTrue(step["date"].startswith("2026-"))
+        self.assertEqual(career.actions_today, [])
+
+    def test_daily_state_and_simulated_personalities_survive_save_load(self):
+        career = ManagerCareer.create(manager_name="Test Coach", team_name="Celtics", seed=34)
+        before = career._team().players[0].personality
+        career.daily_action("brief")
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "career.json"
+            career.save(path)
+            restored = ManagerCareer.load(path)
+        self.assertEqual(restored.actions_today, ["brief"])
+        self.assertEqual(restored._team().players[0].personality, before)
+        self.assertEqual(restored._team().personality, career._team().personality)
+
 
 if __name__ == "__main__":
     unittest.main()

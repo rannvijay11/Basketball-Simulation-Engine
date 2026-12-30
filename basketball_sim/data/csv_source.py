@@ -90,6 +90,7 @@ def load_players_csv(path: str | Path) -> dict[str, list[Player]]:
                 contract_years=_int(row, ("contract_years", "years"), 1),
                 potential=_float(row, ("potential",), 1.0),
                 peak_age=_int(row, ("peak_age",), 27),
+                personality=_value(row, ("personality", "archetype")) or "",
             ))
     return squads
 

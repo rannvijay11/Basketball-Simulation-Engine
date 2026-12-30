@@ -27,6 +27,13 @@ class RulesetAndStateTests(unittest.TestCase):
         self.assertTrue(finals)
         if res.overtime_periods == 0:
             self.assertEqual(finals[-1].minute, 40)
+        plays = res.stats["plays"]
+        self.assertTrue(plays)
+        self.assertTrue(all(3 <= len(play["movements"]) <= 11 for play in plays))
+        play_ids = {play["id"] for play in plays}
+        self.assertTrue(any(event.play_id in play_ids for event in res.events))
+        self.assertTrue(all(0 <= point["x"] <= 92 and 3 <= point["y"] <= 47
+                            for play in plays for point in play["movements"]))
 
     def test_season_state_roundtrip(self):
         teams = build_sample_teams()[:4]

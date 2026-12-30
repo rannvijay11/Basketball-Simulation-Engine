@@ -222,6 +222,10 @@ label{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--m
 .tab.active{background:var(--panel2);color:var(--text);border-color:var(--accent2)}
 .series{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid rgba(36,54,90,.5);font-size:13px}
 .series .w{font-weight:800;color:var(--good)}
+.pillrow{display:flex;gap:7px;flex-wrap:wrap}
+.events{max-height:360px;overflow:auto;border:1px solid var(--line);border-radius:10px}
+.event{padding:7px 9px;border-bottom:1px solid rgba(36,54,90,.5);display:flex;gap:10px}
+.minute{width:38px;flex:none;color:var(--accent2);font-weight:700}
 </style>
 </head>
 <body>
@@ -235,7 +239,10 @@ label{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--m
 <div class="layout">
   <aside class="side">
     <div class="nav active" data-tab="dashboard">▦ Dashboard</div>
+    <div class="nav" data-tab="day">▶ Day</div>
     <div class="nav" data-tab="roster">🏀 Roster</div>
+    <div class="nav" data-tab="tactics">🧠 Tactics</div>
+    <div class="nav" data-tab="matches">📺 Match Centre</div>
     <div class="nav" data-tab="agency">✍ Free Agency</div>
     <div class="nav" data-tab="trades">⇄ Trades</div>
     <div class="nav" data-tab="schedule">📅 Schedule</div>
@@ -344,7 +351,8 @@ function renderDashboard() {
       <div class="stat"><div class="k">Roster</div><div class="v">${team.roster_size ?? 0} <small>/ ${team.max_roster ?? 20} · avg ${(team.average_overall ?? 0).toFixed(2)}</small></div></div>
     </div>
     <div class="row" style="margin-top:14px">
-      <button class="btn primary" onclick="advance('game')">Play next game</button>
+      <button class="btn primary" onclick="advanceDay()">Advance day</button>
+      <button class="btn" onclick="advance('game')">Play next game</button>
       <button class="btn" onclick="advance('matchday')">Sim matchday</button>
       <button class="btn" onclick="advance('season')">Finish regular season</button>
       <button class="btn" onclick="advance('playoffs')">Run playoffs</button>
@@ -353,6 +361,13 @@ function renderDashboard() {
     </div>
   `;
   app.appendChild(hero);
+  const styleCard = el("div","card");
+  styleCard.innerHTML = `<h2>Team identity</h2><div class="row">
+    <span class="pill">${esc(team.personality || "Balanced")}</span>
+    <span class="pill">Offense · ${esc(team.offense_style || c.tactics?.offense || "Balanced")}</span>
+    <span class="pill">Defense · ${esc(team.defense_style || c.tactics?.defense || "Man")}</span>
+    <span class="muted tiny">Team styles and player archetypes are simulated tendencies, not scouting data.</span></div>`;
+  app.appendChild(styleCard);
 
   const grid = el("div","grid g2");
   const left = el("div","grid");
@@ -456,13 +471,13 @@ function renderRoster() {
     card.innerHTML = `
       <div class="row" style="justify-content:space-between;margin-bottom:12px">
         <div class="row">${crest(s.logo, "crest lg")}<div><h2 style="margin:0">${esc(s.team)} roster</h2>
-          <div class="muted small">${esc(s.conference)} · ${esc(s.division)} · ${s.players.length} players · avg age ${s.average_age} · payroll ${money(s.payroll)}</div></div></div>
+          <div class="muted small">${esc(s.conference)} · ${esc(s.division)} · ${s.players.length} players · avg age ${s.average_age} · payroll ${money(s.payroll)} · ${esc(s.personality || "Balanced")} (${esc(s.offense_style || "Balanced")} / ${esc(s.defense_style || "Man")})</div></div></div>
         <div class="row">${Object.entries(counts).map(([k,v]) => `<span class="pill">${k} ${v}</span>`).join("")}</div>
       </div>
       <table><thead><tr><th>Player</th><th>Pos</th><th class="num">Age</th><th class="num">OVR</th><th class="num">POT</th><th class="num">PPG</th><th class="num">RPG</th><th class="num">APG</th><th class="num">Salary</th><th class="num">Yrs</th><th></th></tr></thead>
       <tbody>${s.players.map(p => `
         <tr>
-          <td><b>${esc(p.name)}</b>${playerBadges(p)}</td>
+          <td><b>${esc(p.name)}</b> <span class="tiny muted">${esc(p.personality || "")}</span>${playerBadges(p)}</td>
           <td><span class="pill">${esc(p.position)}</span></td>
           <td class="num">${p.age}</td>
           <td class="num"><b>${p.overall.toFixed(2)}</b></td>
@@ -567,7 +582,7 @@ async function renderTrades() {
   try {
     const partners = await api("/api/partners");
     const sel = $("#partner");
-    sel.innerHTML = partners.map(p => `<option value="${esc(p.team)}">${esc(p.team)} · ${p.wins}-${p.losses} · ${money(p.payroll)}</option>`).join("");
+    sel.innerHTML = partners.map(p => `<option value="${esc(p.team)}">${esc(p.team)} · ${p.wins}-${p.losses} · ${esc(p.offense_style || "Balanced")}/${esc(p.defense_style || "Man")} · ${money(p.payroll)}</option>`).join("");
     sel.onchange = loadTradePartner;
     await loadTradePartner();
   } catch(e) { toast(e.message, true); }
@@ -748,6 +763,102 @@ function renderInbox() {
   app.appendChild(jobs);
 }
 
+function renderDay() {
+  const app = $("#app");
+  const used = new Set(STATE.actions_today || []);
+  const matches = STATE.last_day_matches || [];
+  app.innerHTML = `<div class="card"><div class="row" style="justify-content:space-between">
+    <div><h2>Career day ${STATE.day || 0} · ${esc(STATE.weekday || "")} · ${esc(STATE.date || "")}</h2>
+    <div class="muted small">${esc(STATE.phase)} · one daily development action; NBA game slates run every other day</div></div>
+    <button class="btn primary" id="advanceDayBtn">Next day →</button></div>
+    <div class="row" style="margin:12px 0">${["training","brief","rest"].map(k=>`<button class="btn ${used.has(k)?"":"primary"}" data-action="${k}" ${used.size?"disabled":""}>${k==="brief"?"Team brief":k[0].toUpperCase()+k.slice(1)}</button>`).join("")}</div>
+    <div class="tiny muted">Training improves one team attribute, a brief lifts player form, and rest improves fitness. Actions/archetypes are simulated career systems.</div></div>
+    <div class="card"><h2>Recent team games</h2>${matches.length?matches.slice().reverse().map(m=>`<div class="result"><div>${esc(m.away)} @ ${esc(m.home)}</div><div><b>${m.away_points}-${m.home_points}</b> <button class="btn small" onclick="openMatch(${m.game_index})">Match centre</button></div></div>`).join(""):'<div class="empty">No daily-career match yet.</div>'}</div>`;
+  $("#advanceDayBtn").onclick = advanceDay;
+  app.querySelectorAll("[data-action]").forEach(b=>b.onclick=async()=>{
+    try { await api("/api/action",{method:"POST",body:JSON.stringify({kind:b.dataset.action})}); await reload(); }
+    catch(e){toast(e.message,true);}
+  });
+}
+
+function renderTactics() {
+  const app = $("#app");
+  app.innerHTML = '<div class="card"><div class="empty">Loading roster…</div></div>';
+  api("/api/roster").then(s=>{
+    app.innerHTML = `<div class="card"><h2>NBA game plan</h2>
+      <div class="formgrid"><div><label>Offensive identity</label><select id="offense">${STATE.tactics_options.offense.map(x=>`<option ${x===STATE.tactics.offense?"selected":""}>${esc(x)}</option>`).join("")}</select></div>
+      <div><label>Defensive system</label><select id="defense">${STATE.tactics_options.defense.map(x=>`<option ${x===STATE.tactics.defense?"selected":""}>${esc(x)}</option>`).join("")}</select></div>
+      <div><button class="btn primary" id="saveTactics">Save game plan</button></div></div>
+      <p class="tiny muted">NBA systems replace soccer formations. Each franchise receives stable simulated tendencies; your selections override your club and affect possessions.</p>
+      <h2 style="margin-top:18px">Starting five <span class="muted small">${STATE.lineup?.length||0}/5 · empty = automatic best available</span></h2>
+      <div class="pillrow" id="starterPills">${s.players.map(p=>`<button class="pill ${(STATE.lineup||[]).includes(p.name)?"good":""}" data-player="${esc(p.name)}">${esc(p.name)} · ${esc(p.position)}</button>`).join("")}</div>
+      <button class="btn small" style="margin-top:10px" id="clearLineup">Use automatic five</button>
+      <div class="tiny muted" style="margin-top:12px">Player archetypes (Floor general, Shot creator, 3-and-D, Rim runner, Glass cleaner) are seeded simulation tendencies, not real-world scouting claims.</div>
+    </div>`;
+    const selected = new Set(STATE.lineup || []);
+    $("#starterPills").querySelectorAll("[data-player]").forEach(b=>b.onclick=()=>{
+      const name=b.dataset.player;
+      if(selected.has(name)) selected.delete(name);
+      else if(selected.size<5) selected.add(name);
+      else toast("Choose five starters first",true);
+      b.classList.toggle("good",selected.has(name));
+    });
+    $("#clearLineup").onclick=async()=>{try{await api("/api/lineup",{method:"POST",body:JSON.stringify({players:[]})});await reload();}catch(e){toast(e.message,true);}};
+    $("#saveTactics").onclick=async()=>{
+      try{
+        await api("/api/tactics",{method:"POST",body:JSON.stringify({offense:$("#offense").value,defense:$("#defense").value})});
+        await api("/api/lineup",{method:"POST",body:JSON.stringify({players:[...selected]})});
+        await reload();toast("NBA game plan saved");
+      }catch(e){toast(e.message,true);}
+    };
+  }).catch(e=>toast(e.message,true));
+}
+
+async function renderMatches() {
+  const app=$("#app");
+  app.innerHTML='<div class="card"><div class="empty">Loading recent games…</div></div>';
+  try{
+    const rows=await api("/api/matches");
+    app.innerHTML=`<div class="card"><h2>Recent team games</h2>${rows.length?rows.map(m=>`<div class="result"><div>${esc(m.away)} @ ${esc(m.home)} · MD ${m.matchday}</div><div><b>${m.away_points}-${m.home_points}</b> ${m.overtime?`<span class="pill">OT${m.overtime}</span>`:""} ${m.has_match_centre?`<button class="btn small primary" onclick="openMatch(${m.game_index})">Open match centre</button>`:'<span class="muted tiny">No detailed trace saved</span>'}</div></div>`).join(""):'<div class="empty">Play games to populate the match centre.</div>'}</div>`;
+  }catch(e){app.innerHTML=`<div class="card"><div class="empty">${esc(e.message)}</div></div>`;}
+}
+
+async function openMatch(index) {
+  try {
+    const m=await api("/api/match?game_index="+encodeURIComponent(index));
+    const plays=m.box_score?.plays||[];
+    const events=m.events||[];
+    const overlay=el("div","overlay");
+    const card=el("div","card modal");
+    card.style.width="min(1100px,100%)";
+    const court=`<svg viewBox="0 0 940 500" role="img" aria-label="Simulated half-court possession paths" style="width:100%;background:#bd7b45;border:5px solid #f4e2c7;border-radius:8px">
+      <rect x="0" y="0" width="940" height="500" fill="#bd7b45"/><path d="M0 50H940M0 450H940M470 50V450M0 50V450M940 50V450" fill="none" stroke="#f4e2c7" stroke-width="3"/>
+      <circle cx="470" cy="250" r="62" fill="none" stroke="#f4e2c7" stroke-width="3"/><rect x="0" y="145" width="190" height="210" fill="none" stroke="#f4e2c7" stroke-width="3"/><rect x="750" y="145" width="190" height="210" fill="none" stroke="#f4e2c7" stroke-width="3"/>
+      <path d="M125 50 A200 200 0 0 1 125 450 M815 50 A200 200 0 0 0 815 450" fill="none" stroke="#f4e2c7" stroke-width="3"/>
+      <g id="courtTrace"></g></svg>`;
+    card.innerHTML=`<div class="row" style="justify-content:space-between"><div><h2>${esc(m.away)} @ ${esc(m.home)}</h2><b style="font-size:24px">${m.away_points} — ${m.home_points}</b></div><button class="btn" id="closeMatch">Close</button></div>
+      <div class="stats"><div class="stat"><div class="k">Plays</div><div class="v">${plays.length}</div></div><div class="stat"><div class="k">Home pace</div><div class="v">${m.box_score?.pace_estimate??"—"}</div></div><div class="stat"><div class="k">Home points</div><div class="v">${m.home_points}</div></div><div class="stat"><div class="k">Away points</div><div class="v">${m.away_points}</div></div></div>
+      <label style="margin-top:12px"><input type="checkbox" id="autoExpandPlays"> Auto-expand scoring plays</label>${court}
+      <h2 style="margin-top:14px">Possession log</h2><div id="playCards">${plays.slice().reverse().map((p,i)=>`<details class="msg" data-play="${esc(p.id)}" ${i===0&&p.points>=3?"open":""}><summary><b>Q${p.period} · ${p.minute}' · ${esc(p.team)}</b> · ${esc(p.outcome)} · ${p.points} pts · xP ${p.expected_points}</summary><div class="tiny muted">${esc(p.tags.join(" · "))} · shooter ${esc(p.primary_player)} ${p.assist?`· assist ${esc(p.assist)}`:""} · ${p.players.length} contributors</div></details>`).join("")}</div>
+      <h2>Game events</h2><div class="events">${events.map(e=>`<div class="event"><div class="minute">${e.minute}'</div><div><b>${esc(e.kind)}</b> · ${esc(e.team)} ${e.player?`· ${esc(e.player)}`:""} ${e.detail?`<span class="muted">— ${esc(e.detail)}</span>`:""}</div></div>`).join("")}</div>
+      <div class="tiny muted" style="margin-top:8px">Court paths and expected points are generated by this simulation. They are not tracking data or official shot quality.</div>`;
+    overlay.appendChild(card);document.body.appendChild(overlay);
+    $("#closeMatch").onclick=()=>overlay.remove();
+    const trace=$("#courtTrace");
+    trace.innerHTML=plays.map(p=>{
+      const pts=p.movements||[], color=p.team===m.home?"#143b69":"#812c43";
+      const path=pts.map((v,i)=>`${i?"L":"M"} ${10+v.x*9.75} ${50+v.y*8}`).join(" ");
+      return `<path d="${path}" fill="none" stroke="${color}" stroke-width="3" opacity=".62"/><circle cx="${10+pts.at(-1).x*9.75}" cy="${50+pts.at(-1).y*8}" r="${p.points?7:4}" fill="${color}" opacity=".8"/>`;
+    }).join("");
+    $("#autoExpandPlays").onchange=e=>$("#playCards").querySelectorAll("details").forEach(d=>{const p=plays.find(x=>x.id===d.dataset.play);if(p)d.open=e.target.checked&&p.points>=3;});
+  }catch(e){toast(e.message,true);}
+}
+
+async function advanceDay() {
+  try { const result=await api("/api/day",{method:"POST",body:"{}"}); await reload(); toast(result.team_matches?.length?"Daily slate completed":"Advanced through an off day"); }
+  catch(e){toast(e.message,true);}
+}
+
 function render() {
   if (!STATE) return;
   $("#season").textContent = STATE.season || "—";
@@ -755,7 +866,10 @@ function render() {
   $("#seedLabel").textContent = STATE.seed;
   document.querySelectorAll(".nav").forEach(n => n.classList.toggle("active", n.dataset.tab === TAB));
   if (TAB === "dashboard") renderDashboard();
+  else if (TAB === "day") renderDay();
   else if (TAB === "roster") renderRoster();
+  else if (TAB === "tactics") renderTactics();
+  else if (TAB === "matches") renderMatches();
   else if (TAB === "agency") renderAgency();
   else if (TAB === "trades") renderTrades();
   else if (TAB === "schedule") renderSchedule();
@@ -841,7 +955,7 @@ $("#newBtn").onclick = () => showNewCareer();
 $("#continueBtn").onclick = () => {
   if (!STATE) return showNewCareer();
   const phase = STATE.phase;
-  if (phase === "regular") advance("matchday");
+  if (phase === "regular") advanceDay();
   else if (phase === "playoffs") advance("playoffs");
   else advance("offseason");
 };
@@ -909,6 +1023,14 @@ class Handler(BaseHTTPRequestHandler):
                 with LOCK:
                     limit = int(query.get("limit", "20") or 20)
                     _json(self, 200, _career().recent_results(limit=limit))
+            elif path == "/api/matches":
+                with LOCK:
+                    limit = int(query.get("limit", "24") or 24)
+                    _json(self, 200, _career().matches_view(limit=limit))
+            elif path == "/api/match":
+                with LOCK:
+                    index = query.get("game_index")
+                    _json(self, 200, _career().match_view(int(index) if index else None))
             elif path == "/api/league":
                 with LOCK:
                     _json(self, 200, _career().league())
@@ -946,6 +1068,27 @@ class Handler(BaseHTTPRequestHandler):
                     STATE["career"] = career
                     _autosave(career)
                     _json(self, 200, career.dashboard())
+            elif path == "/api/day":
+                with LOCK:
+                    career = _career()
+                    step = career.advance_day()
+                    _autosave(career)
+                    _json(self, 200, step)
+            elif path == "/api/action":
+                with LOCK:
+                    career = _career()
+                    step = career.daily_action(
+                        str(payload.get("kind") or ""),
+                        str(payload.get("focus") or ""),
+                    )
+                    _autosave(career)
+                    _json(self, 200, step)
+            elif path == "/api/lineup":
+                with LOCK:
+                    career = _career()
+                    step = career.set_lineup(list(payload.get("players") or []))
+                    _autosave(career)
+                    _json(self, 200, step)
             elif path == "/api/advance":
                 with LOCK:
                     career = _career()
